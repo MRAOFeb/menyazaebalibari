@@ -85,7 +85,7 @@ All switches in `[overview]` default to `true`.
 | `history_limit` | 0–256 steps per output, default 64. Zero disables step history while retaining cancellation. |
 | `timeout` | 3–120 seconds of picker inactivity, default 15 |
 
-These switches control the panel. Global keybindings, the native mouse interaction threshold and camera speed are compositor settings. The letter picker accepts A–Z, arrows, Tab, Shift+Tab, Backspace, Enter and Escape. If a key has no Latin letter in the current layout, the picker also checks your other configured keyboard groups. Selection is confirmed on key release. Super+Backspace steps through the current visit. Super+Esc restores the saved entry view. A manual pinch has no stored entry, so cancellation centers the current window.
+These switches control the panel. Global keybindings, the native mouse interaction threshold and camera speed are compositor settings. See [keyboard navigation](#keyboard-navigation) for the overview and picker shortcuts. If a key has no Latin letter in the current layout, the picker also checks your other configured keyboard groups. Selection is confirmed on key release. A manual pinch has no stored entry, so cancellation centers the current window.
 
 ## Control center
 
@@ -123,18 +123,34 @@ For native resolution on every display, change the mode to `"preferred"`. Each n
 3. Set `interact_min = 0.501` under `[zoom]`. Keep `fit_padding = 80.0` for the example layout. Adjust `[navigation].camera_speed`, `[zoom].step` and the `[background]` shader or texture in DriftWM.
 4. Check with `driftwm --check-config`. In a running session, apply with `driftwm msg action reload-config`. Start the bar once manually if this is the first install in that session.
 
-| Key in the example | Action |
+### Keyboard navigation
+
+With the Spatial or Full Rice bindings, you can navigate between windows entirely from the keyboard. Try **Super+S**, **Super+Right**, then **Super+S** again with a window to your right. Reopen the overview to see the new selection. **Super+Esc** returns to the view you had when you entered.
+
+In the [letter picker](../screenshots/hints.png), release Super after **Super+H**. Type a window's label to jump directly, or preview with the arrow keys, **Tab** or **Shift+Tab**. **Backspace** removes the last letter or revisits the previous preview. **Enter** confirms the preview. **Esc** dismisses the picker without choosing a window.
+
+| mzb shortcut | Action |
 | --- | --- |
 | Super+S | Fit the canvas or center the chosen window |
 | Super+arrows | Move focus, following visible arrow hints |
 | Super+Space | Center the selection |
 | Super+Backspace / Super+Esc | Step back / cancel this visit |
-| Super+H / Super+G | [Letter picker](../screenshots/hints.png) / [Fuzzel search](../screenshots/search.png) |
+| Super+H | Show letter labels |
+| Super+G | [Search with Fuzzel](../screenshots/search.png) by title, project or app, then press Enter |
 | Super+Shift+B / Super+Shift+C | Settings / control center on the canvas |
+
+The [example config](../integration/driftwm/config.toml) also binds these actions directly in DriftWM.
+
+| DriftWM shortcut | Action |
+| --- | --- |
+| Super+= / Super+- / Super+0 | Zoom in / zoom out / reset zoom |
+| Super+C / Super+V | Center the focused window / fit it to the screen |
+| Super+Shift+F / Super+T | Toggle fullscreen / toggle pinning to the screen |
+| Super+Q | Close the focused window |
 | Super+Return / Super+D | Kitty / Fuzzel |
 | Super+R / Super+Ctrl+Shift+Q | Reload compositor config / quit DriftWM |
 
-The settings editor changes the panel's TOML. To customize these keys, edit the compositor file. The on-screen shortcuts refer to the example bindings.
+To change a shortcut, edit `[keybindings]` in `~/.config/driftwm/config.toml`, check it with `driftwm --check-config` and reload with `driftwm msg action reload-config`. The mzb settings editor changes the panel's TOML. The on-screen shortcuts refer to the example bindings.
 
 ## Profiles and saving
 

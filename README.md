@@ -1,15 +1,16 @@
 <h1 align="center"><img src="assets/mzb.svg" width="190" alt="mzb"></h1>
 
-<p align="center"><strong>Zoom out. Pick a window. Zoom back in.</strong></p>
+<p align="center"><strong>Zoom out. Pick a window. Zoom back in. All from your keyboard.</strong></p>
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="#keyboard-navigation">Shortcuts</a> ·
   <a href="https://github.com/MRAOFeb/menyazaebalibari/raw/refs/heads/main/docs/mzb.mp4">Download demo (32 s)</a> ·
   <a href="docs/configuration.md">Configuration</a> ·
   <a href="docs/development.md">Development</a>
 </p>
 
-**mzb** (menyazaebalibari) is a Rust and GTK 4 side panel for [DriftWM](https://github.com/malbiruk/driftwm). It adds a live minimap, a keyboard overview and a control center to your Wayland desktop.
+**mzb** (menyazaebalibari) is a Rust and GTK 4 side panel for [DriftWM](https://github.com/malbiruk/driftwm) on Wayland. It adds a live minimap, a window overview and a control center. You can navigate the entire canvas without a mouse or trackpad.
 
 <a href="screenshots/overview.png">
   <picture>
@@ -18,14 +19,21 @@
   </picture>
 </a>
 
-Press **Super+S** to see the whole canvas. Hold **Super** and press **↑**, **↓**, **←** or **→** to follow a highlighted arrow. Press **Super+S** again to center the selected window. Reopen the overview and you start on that window.
+## Keyboard navigation
 
-| To do this | Use the example bindings |
+With the [example bindings](integration/driftwm/config.toml), press **Super+S** to zoom out. Hold **Super** and use the **arrow keys** to follow the on-screen hints. Press **Super+S** again or **Super+Space** to zoom in on your selection. The next time you open the overview, you start on that window.
+
+| Action | Shortcut |
 | --- | --- |
 | Jump to a window by its [letter label](screenshots/hints.png) | **Super+H**, release Super, then type the label |
-| [Search by title, project or app](screenshots/search.png) | **Super+G** with Fuzzel |
-| Retrace a step or cancel the whole visit | **Super+Backspace** or **Super+Esc** |
-| Open the control center or edit the panel | **Super+Shift+C** or **Super+Shift+B** |
+| Preview windows before choosing | **Super+H**, release Super, then use **arrows** or **Tab** / **Shift+Tab** and press **Enter** |
+| [Search by title, project or app](screenshots/search.png) | **Super+G**, type a query in Fuzzel and press **Enter** |
+| Go back one step in the overview | **Super+Backspace** |
+| Cancel and restore the starting view | **Super+Esc** |
+| Open the control center | **Super+Shift+C** |
+| Open mzb Settings | **Super+Shift+B** |
+
+See the [full shortcut list](docs/configuration.md#keyboard-navigation) for manual zoom, window controls and how to change the bindings.
 
 DriftWM manages the canvas, camera, focus and window placement. mzb reads the compositor's IPC stream and uses [one set of rules](src/widgets/workspaces/map/neighbors.rs) to draw the arrows and decide where a keypress lands. The panel also supports a basic Hyprland workspace view. Spatial navigation requires DriftWM.
 
@@ -54,13 +62,13 @@ This installs **Spatial** for your user. Choose a different profile by adding `-
 
 ## Customize
 
-Open **mzb Settings** from your launcher or middle-click the gear. Preview Gold, Glacier, Iris or Moss, [reorder modules](screenshots/modules.png), move the [bar and minimap](screenshots/glacier.png) or change the overview. **Ctrl+S** saves. **Esc** discards the preview.
+Press **Super+Shift+B**, launch **mzb Settings** or middle-click the gear. Preview Gold, Glacier, Iris or Moss, [reorder modules](screenshots/modules.png), move the [bar and minimap](screenshots/glacier.png) or change the overview. **Ctrl+S** saves. **Esc** discards the preview.
 
 | [Settings](screenshots/settings.png) | [Control center](screenshots/panel.png) |
 | --- | --- |
 | [![Appearance editor with four palettes](screenshots/settings.png)](screenshots/settings.png) | [![Audio, brightness, media and system controls at the edge of the screen](screenshots/panel.png)](screenshots/panel.png) |
 
-Left-click the gear for a [window on the canvas](screenshots/center.png). Right-click for controls at the edge of the screen at any zoom.
+Press **Super+Shift+C** or left-click the gear to open the [control center on the canvas](screenshots/center.png). **Esc** closes it. Right-click the gear for controls at the edge of the screen at any zoom.
 
 Prefer a text editor? Edit `~/.config/menyazaebalibari/config.toml` or the corresponding path under `$XDG_CONFIG_HOME`. The panel reloads valid changes and keeps the last working settings if an edit fails.
 
