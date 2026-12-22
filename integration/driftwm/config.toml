@@ -1,0 +1,97 @@
+# A standalone DriftWM example. Merge the bindings into an existing setup
+# instead of replacing preferences for monitors, input or startup programs.
+mod_key = "super"
+focus_follows_mouse = true
+window_placement = "auto"
+autostart = ['"$HOME/.local/bin/menyazaebalibari"']
+
+# Match any connector. Use its preferred mode if Full HD is unavailable.
+# Omit a refresh rate to avoid forcing a mode the display cannot advertise.
+[[outputs]]
+name = "*"
+mode = "1920x1080"
+scale = 1.0
+
+[env]
+XDG_CURRENT_DESKTOP = "driftwm"
+XDG_SESSION_DESKTOP = "driftwm"
+
+[input.keyboard]
+layout = "us"
+layout_independent = true
+
+[navigation]
+camera_speed = 0.35
+auto_navigate_on_close = true
+drift = 0.5
+anchors = []
+
+[zoom]
+# 0.5 is a common minimum on a small canvas. Keep this just above it so
+# clicks at exactly 50% choose a window without clicking its content.
+interact_min = 0.501
+step = 1.1
+fit_padding = 80.0
+reset_on_new_window = true
+reset_on_activation = true
+
+[snap]
+enabled = true
+gap = 10.0
+distance = 24.0
+
+[decorations]
+bg_color = "#16130c"
+fg_color = "#ece3c8"
+corner_radius = 10
+shadow = true
+title_bar_height = 26
+font = "JetBrainsMono Nerd Font"
+font_size = 11
+title_align = "center"
+default_mode = "client"
+border_width = 2
+border_color = "#4a4230aa"
+border_color_focused = "#d9a92e"
+
+[background]
+type = "shader"
+path = "~/.config/menyazaebalibari/assets/eclipse.glsl"
+texture = "~/.config/menyazaebalibari/assets/eclipse.png"
+
+[keybindings]
+"mod+return" = "exec kitty"
+"mod+d" = "exec fuzzel"
+"mod+q" = "close-window"
+"mod+shift+f" = "toggle-fullscreen"
+"mod+v" = "fit-window"
+"mod+t" = "toggle-pin-to-screen"
+"mod+r" = "reload-config"
+"mod+ctrl+shift+q" = "quit"
+"mod+c" = "center-window"
+"mod+0" = "zoom-reset"
+"mod+equal" = "zoom-in"
+"mod+minus" = "zoom-out"
+
+# Spatial navigation. The same resolver draws the arrows and moves focus.
+"mod+s" = 'spawn "$HOME/.local/bin/menyazaebalibari" --overview'
+"mod+h" = 'spawn "$HOME/.local/bin/menyazaebalibari" --hints'
+"mod+g" = 'spawn "$HOME/.local/bin/menyazaebalibari" --search'
+"mod+escape" = 'spawn "$HOME/.local/bin/menyazaebalibari" --cancel'
+"mod+up" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation MoveFocus s up || driftwm msg action focus-nearest up"
+"mod+down" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation MoveFocus s down || driftwm msg action focus-nearest down"
+"mod+left" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation MoveFocus s left || driftwm msg action focus-nearest left"
+"mod+right" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation MoveFocus s right || driftwm msg action focus-nearest right"
+"mod+space" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation Confirm || driftwm msg action center-window"
+"mod+backspace" = "spawn busctl --user call org.menyazaebalibari.Bar /org/menyazaebalibari/Bar org.menyazaebalibari.Bar.Navigation Back"
+"mod+shift+c" = 'spawn "$HOME/.local/bin/menyazaebalibari" --open-center'
+"mod+shift+b" = 'spawn "$HOME/.local/bin/menyazaebalibari" --settings'
+
+[mouse.on-window]
+"mod+left" = "move-window"
+"mod+right" = "resize-window"
+
+[[window_rules]]
+app_id = "org.menyazaebalibari.Bar"
+position = [0, 0]
+decoration = "minimal"

@@ -1,0 +1,88 @@
+/* The settings layer uses the panel palette but keeps its labels legible
+   while trying narrow or decorative fonts on the rail. */
+window.editor {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #f1e9d9;
+}
+.editor * { font-family: "Adwaita Sans", "Noto Sans", sans-serif; font-size: 14px; }
+.editor-shell {
+    background: #14110c;
+    border: 1px solid alpha(#f5cb78, 0.38);
+    border-radius: 18px;
+}
+.editor-sidebar {
+    min-width: 178px;
+    padding: 22px 12px;
+    background: #1d1912;
+    border-right: 1px solid alpha(#f0cc74, 0.10);
+    border-top-left-radius: 18px;
+}
+.editor-brand-row { padding: 1px 12px 20px 12px; color: #efd295; }
+.editor-brand { font-weight: 750; font-size: 18px; }
+.editor-version { font-size: 11px; color: #ac9b7d; padding: 14px 10px 0; }
+.editor-page { padding: 20px 26px 24px; }
+.editor-title { font-size: 23px; font-weight: 750; color: #fff1d4; margin-bottom: 3px; }
+.editor-heading { font-weight: 700; color: #f3d79e; }
+.editor-card { background: #201c15; border: 1px solid alpha(#e0bc73, 0.12); }
+.editor-row { min-height: 46px; padding: 0 14px; }
+.editor-row + .editor-row, .editor-module { border-top: 1px solid alpha(#f5d694, 0.09); }
+.editor-note { color: #c1b397; font-size: 13px; }
+.editor-path { color: #edd39b; font-size: 12px; }
+.editor-note.error { color: #ff9483; }
+.editor-foot {
+    background: #19160f;
+    border-top: 1px solid alpha(#e6c880, 0.15);
+    padding: 13px 20px;
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+}
+.editor button, .editor entry, .editor spinbutton, .editor dropdown > button {
+    background: #332c20;
+    color: #f0e5cc;
+    border-radius: 8px;
+    min-height: 30px;
+    border: 1px solid alpha(#f6d78c, 0.12);
+    padding: 1px 12px;
+    text-shadow: none;
+    box-shadow: none;
+}
+.editor button:hover { background: #453922; color: #ffe7ac; }
+.editor button:disabled { opacity: 0.44; }
+.editor button:focus-visible, .editor entry:focus-within, .editor spinbutton:focus-within {
+    outline: 2px solid #efc260; outline-offset: 1px;
+}
+.editor button.editor-primary { background: #efc260; color: #211909; font-weight: bold; }
+.editor button.editor-primary:hover { background: #ffda89; }
+.editor button.editor-nav, .editor button.editor-icon {
+    background: transparent;
+    color: #d8c9a7;
+    padding: 3px 10px;
+    min-height: 31px;
+    border-color: transparent;
+}
+.editor button.editor-icon { padding: 0; min-width: 28px; min-height: 28px; }
+.editor button.editor-nav:hover, .editor button.editor-icon:hover { background: #332b1e; }
+.editor button.editor-nav:checked { background: #493a20; color: #ffdc8b; font-weight: 700; }
+.editor button.editor-preset { padding: 8px; border-radius: 12px; background: #201c15; }
+.editor button.editor-preset:hover { background: #302719; }
+.editor button.editor-preset:checked { background: #39301e; color: #ffda8e; border-color: #efc260; }
+.editor .editor-sample label { font-size: 13px; font-weight: 600; }
+.editor .accent-swatch { min-width: 21px; min-height: 21px; border-radius: 20px; border: 1px solid alpha(#ffffff, 0.2); }
+.editor entry, .editor spinbutton { background: #17140f; caret-color: #ffc95e; padding: 0 8px; }
+.editor spinbutton { padding: 0 0 0 8px; }
+.editor spinbutton button { padding: 0; min-width: 28px; border: none; border-radius: 6px; }
+.editor switch { min-width: 42px; min-height: 22px; padding: 2px; background: #524a3b; border-radius: 22px; border: none; }
+.editor switch slider { min-width: 20px; min-height: 20px; background: #ece3cc; border: none; box-shadow: none; border-radius: 18px; }
+.editor switch:checked { background: #eec264; }
+.editor switch:checked slider { background: #2a210f; }
+.editor .editor-target, .editor .editor-module { padding: 5px 12px; min-height: 28px; }
+.editor .editor-module > image { color: #a69167; }
+.editor .editor-target:drop(active), .editor .editor-module:drop(active) {
+    background: #41331e;
+    box-shadow: inset 0 2px 0 #ffce65;
+}
+.editor dropdown popover > contents { background: #2f271c; color: #f3e7ce; padding: 5px; }
+.editor dropdown popover row { padding: 7px; border-radius: 6px; }
+.editor dropdown popover row:hover, .editor dropdown popover row:selected { background: #544022; color: #ffe1a0; }

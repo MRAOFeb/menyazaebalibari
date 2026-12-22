@@ -1,0 +1,17 @@
+# A quiet panel with the clock, tray and essential controls.
+[bar]
+top = ["clock"]
+middle = ["tray"]
+bottom = ["wifi", "speaker", "battery", "center"]
+
+[minimap]
+enabled = false
+
+[overview]
+enabled = false
+
+[center]
+media = false
+system = false
+width = 420
+height = 460

@@ -1,0 +1,369 @@
+/* Gold palette. The overlay uses the same accents in workspaces/map. */
+* {
+    font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
+    font-size: 11px;
+}
+
+.Bar, window.drift-overview, window.control-window {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #f2ead9;
+}
+.Bar .rail-edge { background: alpha(#efc260, 0.22); }
+.Bar .rail {
+    background: alpha(#0f0c08, 0.91);
+    margin: 0;
+    padding: 6px 3px;
+    min-width: 40px;
+    border-radius: 12px;
+    border: 1px solid alpha(#d9a92e, 0.18);
+}
+.Bar .rail-group {
+    background: #211c14;
+    border-radius: 9px;
+    min-width: 36px;
+    padding: 4px 0;
+    box-shadow: inset 0 0 0 1px alpha(#fad280, 0.08);
+}
+.Bar button {
+    padding: 0;
+    min-width: 0;
+    min-height: 28px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #d8c9a8;
+    box-shadow: none;
+    transition: background-color 130ms ease, color 130ms ease;
+}
+.Bar button:hover, .Bar button:checked {
+    background: #393020;
+    color: #ffe196;
+}
+.Bar button:active { background: #493721; }
+.Bar button:disabled { opacity: 0.50; }
+
+.desktop-minimap {
+    background: alpha(#19160f, 0.9);
+    border: 1px solid alpha(#d9a92e, 0.3);
+    border-radius: 10px;
+    padding: 6px;
+}
+tooltip.background {
+    background: alpha(#18140d, 0.99);
+    color: #f4e5be;
+    border: 1px solid alpha(#e8b53d, 0.45);
+    border-radius: 8px;
+    box-shadow: none;
+    padding: 6px 9px;
+}
+tooltip label {
+    color: #f4e5be;
+    font-family: "Adwaita Sans", sans-serif;
+    font-size: 13px;
+}
+.Bar .workspaces { padding: 4px 2px; }
+.Bar button.ws { padding: 2px; min-width: 26px; min-height: 26px; }
+.Bar button.ws.focused, .Bar button.overview-button.active {
+    background: alpha(#d9a92e, 0.18);
+    color: #f2c94c;
+    box-shadow: inset 0 0 0 1px alpha(#d9a92e, 0.4);
+}
+.Bar .ws-sep {
+    min-height: 1px;
+    margin: 2px 5px;
+    background: alpha(#d9a92e, 0.14);
+}
+.Bar .overview-button { color: #e3bc61; }
+.Bar button.overview-hints {
+    margin: 0 7px;
+    min-height: 22px;
+    border-radius: 5px;
+    background: #392c16;
+    color: #ffdb77;
+    box-shadow: inset 0 0 0 1px #846629;
+}
+.Bar button.overview-hints:hover { background: #eac05d; color: #1b160e; }
+.Bar .overview-hints label { font-weight: 700; }
+.Bar .overview-zoom { color: #e2cd9d; font-size: 10px; }
+.Bar .layout-switch {
+    margin: 2px 4px 0;
+    min-height: 23px;
+    background: #30291d;
+    border-radius: 5px;
+    color: #e9dec5;
+}
+.Bar .layout-switch label { font-size: 11px; font-weight: 700; }
+.Bar .layout-switch.alternate { color: #ffda72; background: #403219; }
+.Bar .layout-switch:hover { background: #594221; color: #ffedba; }
+
+.Bar .clock > button { padding: 5px 2px; }
+.Bar .clock .time { color: #fff2d5; font-weight: 700; font-size: 12px; }
+.Bar .clock .date { color: #cdc09f; font-size: 10px; }
+.Bar .clock .weekday { color: #efc260; font-size: 10px; font-weight: 700; }
+.Bar .tray button.tray-item, .Bar .wifi button.tray-item {
+    min-height: 25px;
+    min-width: 30px;
+}
+
+.Bar button.sysinfo { padding: 7px 4px; min-width: 32px; }
+.Bar button.sysinfo:hover { background: #2e271b; }
+.Bar .meter-name { font-size: 10px; color: #bcac8b; font-weight: 700; }
+.Bar .val { font-size: 11px; font-weight: 600; color: #ede3cb; }
+.Bar .wifi { padding-bottom: 2px; }
+.Bar .wifi button { min-height: 22px; color: #aec9ca; }
+.Bar .bluetooth { color: #968a74; }
+.Bar .bluetooth.on { color: #adc3d4; }
+.Bar .bluetooth.connected, .Bar .level { color: #a0d1b7; }
+.Bar .level.muted { color: #ecab91; }
+.Bar button.level.muted:hover { color: #ffccb7; }
+.Bar .battery { padding: 4px 0 1px; color: #a0d1b7; }
+.Bar .battery.charging { color: #f5c759; }
+.Bar .battery.low, .Bar .battery.low .val, .Bar .val.high { color: #ff977b; }
+.Bar button.expand-toggle {
+    min-height: 34px;
+    border-radius: 9px;
+    color: #f3c65d;
+    background: #302619;
+    box-shadow: inset 0 0 0 1px alpha(#f7c253, 0.17);
+}
+.Bar button.expand-toggle:hover, .Bar button.expand-toggle.active {
+    background: #eac05d;
+    color: #1b160e;
+}
+
+/* The calendar, device lists and tray menus use one popup theme. */
+popover.bar-popover > contents, popover.tray-menu > contents {
+    background: #211c15;
+    color: #f5ead3;
+    border: 1px solid #5b4826;
+    border-radius: 13px;
+    padding: 12px;
+    box-shadow: 0 6px 24px alpha(#000000, 0.33);
+}
+.panel *, .bar-popover *, .tray-menu * {
+    font-family: "Adwaita Sans", "Symbols Nerd Font", sans-serif;
+    font-size: 13px;
+}
+.panel button, .bar-popover button, .Bar .bar-popover button, .tray-menu button {
+    color: #eadcc2;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    min-width: 0;
+    min-height: 0;
+    padding: 6px;
+    box-shadow: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+.panel button:hover, .bar-popover button:hover, .Bar .bar-popover button:hover, .tray-menu button:hover {
+    color: #ffe9b2;
+    background: #403421;
+}
+.panel button:active, .bar-popover button:active { background: #594328; }
+.panel button:disabled, .bar-popover button:disabled { opacity: 0.45; }
+.panel button:focus-visible, .panel scale:focus-visible,
+.bar-popover button:focus-visible, .tray-menu button:focus-visible {
+    outline: 2px solid #e4b84f;
+    outline-offset: -2px;
+}
+.tray-menu .tray-menu-box { min-width: 172px; }
+.tray-menu button { padding: 5px 9px; }
+.tray-menu checkbutton { padding: 5px 7px; }
+.calendar .month { font-weight: 700; font-size: 15px; }
+.calendar .week { color: #b9ab90; font-size: 12px; margin: 4px 0; }
+.calendar .day {
+    min-width: 29px;
+    min-height: 27px;
+    border-radius: 7px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+.calendar .weekend { color: #f0c66c; }
+.calendar .outside { color: #83765f; }
+.calendar .today { background: #edc060; color: #1b140c; font-weight: 800; }
+.Bar .calendar button.today-button { background: #382c1b; color: #f4cd77; font-weight: 600; }
+.Bar .calendar button.today-button:hover { background: #504022; }
+
+/* Control center. */
+window.local-center {
+    background: alpha(#070502, 0.18);
+    border: none;
+    box-shadow: none;
+}
+.local-center .panel {
+    background: #13100c;
+    border: 1px solid #9e7931;
+    box-shadow: 0 5px 18px alpha(#000000, 0.35);
+    border-radius: 13px;
+}
+.panel {
+    color: #f1e9d8;
+    background: alpha(#13100c, 0.98);
+    border-radius: 11px;
+    border: 1px solid alpha(#f3c460, 0.19);
+}
+.panel .panel-header { padding: 14px 18px 13px; }
+.panel .panel-title { font-size: 21px; font-weight: 750; letter-spacing: -0.5px; }
+.panel .panel-time, .panel .number, .panel .metric-value, .panel .track-time {
+    font-family: "JetBrainsMono Nerd Font", monospace;
+}
+.panel .panel-date { color: #bfb098; font-weight: 500; }
+.panel .panel-time { color: #f4cd72; font-size: 16px; font-weight: 700; }
+.panel button.close-button { background: #2a241b; padding: 7px; }
+.panel button.close-button:hover { color: #ffd1bf; background: #573328; }
+.panel button.dnd.active { color: #f5c864; background: #45341d; }
+.panel-body { padding: 0 17px 17px; }
+.panel .panel-card {
+    background: #231e17;
+    border-radius: 13px;
+    border: 1px solid #393025;
+    padding: 14px 16px;
+}
+.panel .section-title, .bar-popover .section-title {
+    color: #f5ecda;
+    font-weight: 700;
+    font-size: 15px;
+}
+.panel .section-title { margin-bottom: 1px; }
+.panel .detail, .bar-popover .detail, .panel .hostname {
+    color: #c1b39b;
+    font-size: 12.5px;
+}
+.panel .number { font-size: 12px; font-weight: 500; }
+.panel separator, .tray-menu separator { background: #42372a; min-height: 1px; }
+.panel scrollbar, .bar-popover scrollbar { background: transparent; }
+.panel scrollbar slider, .bar-popover scrollbar slider {
+    min-width: 4px;
+    border-radius: 4px;
+    background: alpha(#f9d17f, 0.35);
+    border: none;
+}
+.panel button.tile-button, .panel menubutton.tile-button > button {
+    padding: 0;
+    background: #282219;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px #403527;
+}
+.panel button.tile-button:hover, .panel menubutton.tile-button > button:hover,
+.panel menubutton.tile-button > button:checked {
+    background: #372c1d;
+    box-shadow: inset 0 0 0 1px #755a2c;
+}
+.quick-tile { padding: 12px 11px; }
+.panel .tile-icon {
+    color: #c5b699;
+    padding: 8px;
+    min-width: 18px;
+    min-height: 18px;
+    background: #403629;
+    border-radius: 10px;
+}
+.panel .quick-tile.enabled .tile-icon {
+    color: #251b0a;
+    background: #ecc15f;
+}
+.panel .tile-title { font-size: 13.5px; font-weight: 700; }
+.panel .tile-value { color: #b9aa91; font-size: 12px; }
+.panel .quick-tile.enabled .tile-value { color: #f1ce81; }
+.panel .tile-arrow { color: #afa084; }
+.panel .slider-name, .panel .gauge-title { font-size: 13px; font-weight: 550; }
+.panel .panel-slider image { color: #e8bd67; }
+.panel .panel-slider.muted image { color: #e6a183; }
+.panel .panel-slider.muted .number { color: #c2af91; }
+.panel .panel-scale { padding: 11px 5px; }
+.panel .panel-scale trough, .panel .panel-bar trough {
+    background: #463b2c;
+    border-radius: 8px;
+    min-height: 6px;
+    border: none;
+    box-shadow: none;
+}
+.panel .panel-scale highlight, .panel .panel-bar progress {
+    margin: 0;
+    min-height: 6px;
+    border: none;
+    background: #edc263;
+    border-radius: 8px;
+    box-shadow: none;
+}
+.panel .panel-slider.muted .panel-scale highlight { background: #a58f6e; }
+.panel .panel-scale slider {
+    background: #f9ebcd;
+    border-radius: 50%;
+    min-width: 12px;
+    min-height: 12px;
+    border: 1px solid #352c1d;
+    margin: -4px;
+    box-shadow: none;
+}
+.panel .panel-scale:hover slider { background: #ffdd8a; }
+.panel menubutton.port > button { padding: 5px 6px; margin: 0 -6px; }
+.panel .port-value { font-weight: 500; }
+.panel .port image { color: #b8a582; }
+.panel .meter-tile {
+    background: #1b1711;
+    border-radius: 9px;
+    padding: 10px 11px;
+}
+.panel .metric-key { font-size: 12px; font-weight: 700; color: #cabda3; }
+.panel .metric-value { font-weight: 700; font-size: 16px; }
+.panel .cpu .metric-value { color: #f4c260; }
+.panel .ram .metric-value { color: #91cdb5; }
+.panel .meter-tile .metric-value.high { color: #ff977b; }
+.panel .metric-detail { color: #bdb095; font-size: 12px; }
+.panel .panel-bar.disk progress { background: #d9ae61; }
+.panel .panel-bar.battery progress { background: #8dc5a9; }
+.panel .panel-bar.low progress { background: #ec896a; }
+.panel .panel-bar.charging progress { background: #f2c352; }
+.panel .track-title { font-size: 15px; font-weight: 700; }
+.panel .media button { padding: 7px; }
+.panel .media button.play { background: #f0c364; color: #1c150a; border-radius: 18px; }
+.panel .media button.play:hover { background: #ffdb83; }
+.panel .track-time { color: #d8cbaf; font-size: 10px; }
+.panel .timeline.locked slider { opacity: 0; }
+.panel .timeline { margin: 0 4px; }
+.panel .timeline trough, .panel .timeline highlight { min-height: 4px; }
+.panel .timeline slider { min-width: 10px; min-height: 10px; }
+.bar-popover button.power { background: #3c3020; color: #f4cc73; padding: 5px 10px; }
+.bar-popover button.power:hover { background: #554224; }
+.bar-popover button.device-row { padding: 8px; }
+.bar-popover button.device-row.selected { background: #40321d; color: #fed880; }
+.bar-popover .device-name { font-weight: 550; }
+.bar-popover .feedback { color: #eac166; font-size: 12px; }
+.bar-popover .feedback.error { color: #ffa68b; }
+.Bar .tray-scroll scrollbar { background: transparent; }
+.Bar .tray-scroll scrollbar slider {
+    min-width: 2px;
+    border: none;
+    background: alpha(#f6c65e, 0.45);
+}
+.Bar .tray button.attention { background: #45311f; box-shadow: inset 2px 0 #efaf57; }
+.tray-menu check:checked {
+    background: #e5ba5d;
+    color: #21190b;
+    border: none;
+}
+window.level-osd { background: transparent; box-shadow: none; }
+.level-osd > box {
+    background: alpha(#1e1912, 0.98);
+    color: #fde4a6;
+    padding: 11px 14px;
+    border: 1px solid #72582e;
+    border-radius: 11px;
+}
+.level-osd label { font-family: "Adwaita Sans", sans-serif; font-weight: 650; font-size: 13px; }
+.level-osd .osd-value { font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }
+.level-osd trough, .level-osd progress {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    border-radius: 5px;
+    border: none;
+    min-height: 5px;
+    background: #4b3d29;
+}
+.level-osd progress { background: #f1c460; }
+.level-osd.muted > box { color: #f8b29a; border-color: #76503f; }
+.level-osd.muted progress { background: #c48a74; }

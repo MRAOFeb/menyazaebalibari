@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+case "$*" in
+    ""|--wayland) ;;
+    *) echo "Usage: ./scripts/check [--wayland]" >&2; exit 2 ;;
+esac
+
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-"$PWD/target"}"
+export BAR_BINARY="$CARGO_TARGET_DIR/debug/menyazaebalibari"
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo build --locked
+for file in profiles/*.toml; do
+    "$BAR_BINARY" --check-config "$file"
+done
+python3 -B -m unittest discover -s tests
+
+if [ "$*" = "--wayland" ]; then
+    # Get the test executable without running Cargo in the temporary HOME.
+    suite=$(cargo test --no-run --locked --message-format=json | python3 -c '
+import json, sys
+print(next(msg["executable"] for msg in map(json.loads, sys.stdin)
+           if msg.get("executable") and msg["profile"]["test"]))
+')
+    python3 -B scripts/smoke.py "$BAR_BINARY" "$suite"
+fi

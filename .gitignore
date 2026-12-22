@@ -1,0 +1,12 @@
+/target/
+/dist/
+**/__pycache__/
+*.py[cod]
+.env
+.env.*
+*.local.toml
+/.claude/
+/.codex/
+/.idea/
+*.swp
+*~

@@ -1,0 +1,14 @@
+# Window navigation and control center. Keep the compositor's background.
+[bar]
+top = ["workspace"]
+middle = ["clock", "tray"]
+bottom = ["wifi", "bluetooth", "speaker", "mic", "battery", "center"]
+
+[minimap]
+enabled = true
+position = "bottom-left"
+
+[overview]
+enabled = true
+letters = true
+arrows = true

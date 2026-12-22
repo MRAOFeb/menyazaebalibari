@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=mzb Settings
+Comment=Customize the panel, minimap and DriftWM overview
+Icon=preferences-desktop
+Exec=@EXEC@ --settings
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=panel;minimap;DriftWM;mzb;menyazaebalibari;
