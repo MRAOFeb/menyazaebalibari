@@ -111,8 +111,13 @@ pub fn build(app: &gtk::Application, model: Model) {
     let (wifi, wifi_slot) = widgets::wifi::create(&model.wifi);
     let tray = widgets::tray::create(wifi_slot);
     let clock = widgets::clock::create(&model.clock);
+    let clock_block = GtkBox::new(Orientation::Vertical, 2);
+    if workspaces::is_driftwm() {
+        clock_block.append(&widgets::recording::create());
+    }
+    clock_block.append(&clock);
     let mut modules = HashMap::from([
-        (Module::Clock, clock.clone().upcast::<Widget>()),
+        (Module::Clock, clock_block.upcast::<Widget>()),
         (Module::Tray, tray.upcast()),
         (
             Module::System,

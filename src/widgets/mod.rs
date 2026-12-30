@@ -4,6 +4,7 @@ pub mod clock;
 pub mod levels;
 pub mod osd;
 pub mod panel;
+pub mod recording;
 pub mod sysinfo;
 pub mod tray;
 pub mod wifi;

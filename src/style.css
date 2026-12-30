@@ -102,6 +102,9 @@ tooltip label {
 .Bar .clock .time { color: #fff2d5; font-weight: 700; font-size: 12px; }
 .Bar .clock .date { color: #cdc09f; font-size: 10px; }
 .Bar .clock .weekday { color: #efc260; font-size: 10px; font-weight: 700; }
+.Bar .recording { color: #ff817f; }
+.Bar .recording label { font-size: 10px; font-weight: 700; }
+.Bar .recording .recording-dot { font-size: 13px; }
 .Bar .tray button.tray-item, .Bar .wifi button.tray-item {
     min-height: 25px;
     min-width: 30px;
