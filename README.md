@@ -39,7 +39,16 @@ DriftWM manages the canvas, camera, focus and window placement. mzb reads the co
 
 ## Install
 
-Start with a Linux Wayland session that supports layer shell and session D-Bus. You need Rust 1.88+, GTK 4 development files, gtk4-layer-shell and Python 3.11+. Check the [package list and tested versions](docs/development.md#dependencies) for your setup.
+Start with a Linux Wayland session that supports layer shell and session D-Bus. You need GTK 4, gtk4-layer-shell and Python 3.11+. Check the [package list and tested versions](docs/development.md#dependencies) for your setup.
+
+**Arch Linux x86-64** — Download the prebuilt archive and `SHA256SUMS` from the [latest release](https://github.com/MRAOFeb/menyazaebalibari/releases/latest). Run `sha256sum -c SHA256SUMS` in the download directory, then extract the archive. Inside the extracted folder, run the installer with the included binary.
+
+```sh
+./install.sh --binary ./menyazaebalibari --dry-run
+./install.sh --binary ./menyazaebalibari
+```
+
+**Build from source** — Install Rust 1.88+ and the GTK development files, then run the following commands.
 
 ```sh
 git clone https://github.com/MRAOFeb/menyazaebalibari.git
@@ -48,7 +57,7 @@ cd menyazaebalibari
 ./install.sh
 ```
 
-This installs **Spatial** for your user. Choose a different profile by adding `--profile minimap`, `--profile minimal` or `--profile full` to both installer commands. The dry run lists the changes without compiling or writing files.
+Both methods install **Spatial** for your user. Choose a different profile by adding `--profile minimap`, `--profile minimal` or `--profile full` to both installer commands. The dry run lists the changes without compiling or writing files.
 
 | Profile | What you get |
 | --- | --- |
