@@ -1,0 +1,23 @@
+# A standalone DriftWM map. Reopen mzb Settings with menyazaebalibari --settings.
+[bar]
+enabled = false
+
+[minimap]
+enabled = true
+compact = false
+floating = true
+visibility = "always"
+layer = "overlay"
+show_in_fullscreen = true
+click_through = false # Set to true to work through the map.
+position = "bottom-left"
+width = 240
+height = 160
+opacity = 0.9
+
+[overview]
+enabled = false
+
+[center]
+enabled = false
+osd = false

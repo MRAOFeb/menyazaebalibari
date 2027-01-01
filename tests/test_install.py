@@ -73,6 +73,19 @@ class Installer(unittest.TestCase):
         self.assertFalse(self.exe.exists())
         self.run_installer("--rollback", fail=True)
 
+    def test_minimap_is_a_standalone_profile_and_a_portable_preset(self):
+        self.install("minimap")
+        preset = self.panel.parent / "presets/Minimap only.toml"
+        self.assertEqual(preset.read_bytes(), self.panel.read_bytes())
+        self.assertEqual(self.panel.read_bytes(), (ROOT / "profiles/minimap.toml").read_bytes())
+        self.assertFalse(tomllib.loads(self.panel.read_text())["bar"]["enabled"])
+        self.assertFalse(self.wm.parent.exists())
+        self.assertFalse(self.example.parent.exists())
+        self.install("minimap", "--replace-driftwm", fail=True)
+        self.run_installer("--rollback")
+        self.assertFalse(preset.exists())
+        self.assertFalse(self.panel.exists())
+
     def test_fresh_driftwm_profiles_use_portable_display_and_keyboard_defaults(self):
         for profile, flags in (("spatial", []), ("full", ["--profile", "full"])):
             with self.subTest(profile=profile):

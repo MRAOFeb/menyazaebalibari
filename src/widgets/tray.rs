@@ -84,6 +84,7 @@ fn spawn_backend(updates: watch::Sender<Vec<TrayItem>>) -> UnboundedSender<Cmd> 
             publish();
             loop {
                 tokio::select! {
+                    _ = updates.closed() => break,
                     ev = events.recv() => match ev {
                         Ok(Event::Update(_, UpdateEvent::Menu(_) | UpdateEvent::MenuDiff(_))) => {},
                         Ok(_) | Err(RecvError::Lagged(_)) => publish(),
@@ -222,7 +223,7 @@ fn snapshot(client: &Client) -> Vec<TrayItem> {
     out
 }
 
-pub fn create(mut wifi_slot: WifiSlot) -> gtk::ScrolledWindow {
+pub fn create(wifi_slot: WifiSlot) -> gtk::ScrolledWindow {
     let container = GtkBox::new(Orientation::Vertical, 5);
     container.add_css_class("tray");
     container.set_halign(Align::Center);
@@ -236,13 +237,49 @@ pub fn create(mut wifi_slot: WifiSlot) -> gtk::ScrolledWindow {
         .visible(false)
         .build();
     scroll.add_css_class("tray-scroll");
-    let (updates, mut snapshots) = watch::channel(Vec::new());
-    let tx = spawn_backend(updates);
-    let weak = scroll.downgrade();
-    glib::spawn_future_local(async move {
+    let window = scroll.clone();
+    super::run_while(
+        |cfg| {
+            cfg.bar.enabled
+                && (cfg.bar.contains(crate::config::Module::Tray)
+                    || cfg.bar.contains(crate::config::Module::Wifi))
+        },
+        move || {
+            Tray {
+                container: container.clone(),
+                scroll: window.clone(),
+                wifi_slot: wifi_slot.clone(),
+            }
+            .listen()
+        },
+    );
+    scroll
+}
+
+struct Tray {
+    container: GtkBox,
+    scroll: gtk::ScrolledWindow,
+    wifi_slot: WifiSlot,
+}
+
+impl Drop for Tray {
+    fn drop(&mut self) {
+        self.scroll.set_visible(false);
+        self.wifi_slot.set_button(None);
+        while let Some(button) = self.container.first_child() {
+            self.container.remove(&button);
+        }
+    }
+}
+
+impl Tray {
+    async fn listen(mut self) {
+        let container = &self.container;
+        let wifi_slot = &mut self.wifi_slot;
+        let (updates, mut snapshots) = watch::channel(Vec::new());
+        let tx = spawn_backend(updates);
         let mut views: HashMap<String, TrayButton> = HashMap::new();
         while snapshots.changed().await.is_ok() {
-            let Some(scroll) = weak.upgrade() else { break };
             let items = snapshots.borrow_and_update().clone();
             let wifi = items
                 .iter()
@@ -284,10 +321,9 @@ pub fn create(mut wifi_slot: WifiSlot) -> gtk::ScrolledWindow {
                 }
                 views.insert(view.item.address.clone(), view);
             }
-            scroll.set_visible(previous.is_some());
+            self.scroll.set_visible(previous.is_some());
         }
-    });
-    scroll
+    }
 }
 
 struct TrayButton {

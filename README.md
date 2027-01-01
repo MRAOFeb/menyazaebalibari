@@ -10,7 +10,7 @@
   <a href="docs/development.md">Development</a>
 </p>
 
-**mzb** (menyazaebalibari) is a Rust and GTK 4 side panel for [DriftWM](https://github.com/malbiruk/driftwm) on Wayland. It adds a live minimap, a window overview and a control center. You can navigate the entire canvas without a mouse or trackpad.
+**mzb** (menyazaebalibari) is a Rust and GTK 4 side panel for [DriftWM](https://github.com/malbiruk/driftwm) on Wayland. It adds a live minimap, a window overview and a control center. You can navigate the entire canvas from the keyboard or run [just the minimap](#minimap-without-the-panel).
 
 <a href="screenshots/overview.png">
   <picture>
@@ -48,17 +48,26 @@ cd menyazaebalibari
 ./install.sh
 ```
 
-This installs **Spatial** for your user. Choose a different profile by adding `--profile minimal` or `--profile full` to both installer commands. The dry run lists the changes without compiling or writing files.
+This installs **Spatial** for your user. Choose a different profile by adding `--profile minimap`, `--profile minimal` or `--profile full` to both installer commands. The dry run lists the changes without compiling or writing files.
 
 | Profile | What you get |
 | --- | --- |
 | [Minimal](profiles/minimal.toml) | Clock, tray, basic controls and settings. Leaves the compositor alone. |
+| [Minimap only](profiles/minimap.toml) | A floating DriftWM map above windows, including fullscreen. Leaves the compositor alone. |
 | [Spatial](profiles/spatial.toml) · default | Minimap, keyboard overview, control center, DriftWM helpers and example keybindings. Keeps your background. |
 | [Full Rice](profiles/full.toml) · demo | Spatial plus system meters, the [Eclipse wallpaper](assets/eclipse.png), a zoom-aware shader and a Fuzzel theme. |
 
 **Fresh DriftWM setup** — Spatial and Full Rice create a config with a US keyboard layout and 1920×1080 at 1× scale. DriftWM falls back to the display's preferred mode if needed. Log into DriftWM to start the panel.
 
-**Existing DriftWM setup** — the installer preserves your config. [Merge the example bindings and autostart](docs/configuration.md#existing-driftwm-setup), reload DriftWM and start `~/.local/bin/menyazaebalibari` once. Minimal users can start the same command from their session.
+**Existing DriftWM setup** — the installer preserves your config. For Spatial or Full Rice, [merge the example bindings and autostart](docs/configuration.md#existing-driftwm-setup), reload DriftWM and start `~/.local/bin/menyazaebalibari` once. Minimal and Minimap only users can start the same command from their session.
+
+## Minimap without the panel
+
+Open **mzb Settings → Profiles**, click **Preview** next to **Minimap only**, then **Save**. On a fresh install, use `./install.sh --profile minimap` and start `~/.local/bin/menyazaebalibari` in DriftWM. Reopen settings anytime with `~/.local/bin/menyazaebalibari --settings`.
+
+To keep your panel and add an always-on-top map, open **Minimap**, enable **Floating map**, and choose **Always** and **Overlay · above panels**. Turn on **Show over fullscreen windows** for games and video. Click a frame to focus that window, or enable **Pass clicks through to windows**. See [more layouts and an optional shortcut](docs/configuration.md#minimap).
+
+[![Minimap settings with the interactive map in the bottom-left corner and no side panel](screenshots/minimap.png)](screenshots/minimap.png)
 
 ## Customize
 
@@ -74,6 +83,8 @@ Prefer a text editor? Edit `~/.config/menyazaebalibari/config.toml` or the corre
 
 ```sh
 ~/.local/bin/menyazaebalibari --settings
+~/.local/bin/menyazaebalibari --toggle-minimap
+~/.local/bin/menyazaebalibari --diagnose
 ~/.local/bin/menyazaebalibari --check-config
 ~/.local/bin/menyazaebalibari --print-default
 ```

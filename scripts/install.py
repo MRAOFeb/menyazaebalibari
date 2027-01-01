@@ -18,7 +18,8 @@ import tomllib
 APP = "menyazaebalibari"
 ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = ROOT / "integration" / "driftwm"
-PROFILES = {"minimal": "Minimal", "spatial": "Spatial", "full": "Full Rice"}
+PROFILES = {"minimal": "Minimal", "minimap": "Minimap only", "spatial": "Spatial", "full": "Full Rice"}
+DRIFTWM_PROFILES = {"spatial", "full"}
 
 
 def xdg(name, default):
@@ -87,7 +88,7 @@ class Layout:
         for key, path in profiles.items():
             tomllib.loads(path.read_text(encoding="utf-8"))
             preserve(key, path)
-        if args.profile != "minimal":
+        if args.profile in DRIFTWM_PROFILES:
             for key in ("overview", "search"):
                 files[key] = INTEGRATION / self.targets[key].name
             full = args.profile == "full"
@@ -285,7 +286,7 @@ def run(args):
             if changes[key][0] is not None:
                 del changes[key]
         install(layout, changes)
-        if args.profile != "minimal" and "driftwm" not in files:
+        if args.profile in DRIFTWM_PROFILES and "driftwm" not in files:
             print(f"Merge the DriftWM example manually: {layout.targets['example']}")
         print(f"Run {layout.targets['binary']} --settings in your Wayland session.")
 
@@ -305,8 +306,8 @@ def main():
     if args.rollback and (args.profile or args.binary or args.replace_config or args.replace_driftwm):
         parser.error("--rollback only accepts --dry-run and --keep-edits")
     args.profile = args.profile or "spatial"
-    if args.replace_driftwm and args.profile == "minimal":
-        parser.error("the minimal profile has no DriftWM integration")
+    if args.replace_driftwm and args.profile not in DRIFTWM_PROFILES:
+        parser.error(f"the {args.profile} profile does not install a DriftWM config")
     try:
         run(args)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

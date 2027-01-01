@@ -49,6 +49,9 @@ The accent tints the GTK and Cairo palettes. Device state and warning colors sta
 | `spacing` | `5` | 0–24 between groups |
 | `opacity` | `0.91` | 0.0–1.0 for the background |
 | `autohide` | `false` | Reveal the rail from a two-pixel strip at the edge |
+| `reserve_space` | `true` | Ask the compositor to keep applications clear of the rail. Auto-hide always releases this space. |
+| `show_layout` | `true` | Show the DriftWM keyboard layout switch in the workspace module |
+| `show_overview` | `true` | Show overview buttons and the zoom percentage in the workspace module. Keyboard navigation is independent. |
 | `top` | `["workspace"]` | Map, overview and layout switch in DriftWM, workspaces in Hyprland |
 | `middle` | `["clock", "tray"]` | Clock with calendar and StatusNotifier tray |
 | `bottom` | `["system", "wifi", "bluetooth", "speaker", "mic", "battery", "center"]` | System graphs, devices and control center |
@@ -57,18 +60,66 @@ Place each module at most once across all three lists. Omit a module from all th
 
 ## Minimap
 
+The maps use the DriftWM canvas. The small map lives in the panel's `workspace` module. The floating map can run by itself and never reserves screen space or takes keyboard focus. Both can be visible at once.
+
+### Choose a layout
+
+* **Only the minimap** — In **mzb Settings → Profiles**, preview **Minimap only** and save. This [preset](../profiles/minimap.toml) hides the panel, overview hints, control center and volume and brightness indicators. Run `menyazaebalibari --settings` to reopen the editor. Preview **Default** to bring back the full panel.
+* **Keep your shortcuts and controls** — Set `enabled = false` under `[bar]` and use the floating settings below. Leave `[overview]` and `[center]` unchanged. The local center still opens with `menyazaebalibari --open-here` when enabled.
+* **Only the compact map** — Keep the panel and its `workspace` module. Under `[minimap]`, enable `compact` and disable `floating`. The small map stays in place when zoomed out. To remove the neighboring buttons, disable `show_layout` and `show_overview` under `[bar]`.
+* **Map on demand** — Set `visibility = "manual"` and `layer = "overlay"`, then run `menyazaebalibari --toggle-minimap` to show or hide it.
+
+For a translucent map that stays above applications and lets clicks through, edit the existing `[minimap]` section. Set `click_through = false` to select windows from the map instead.
+
+```toml
+[minimap]
+enabled = true
+floating = true
+visibility = "always"
+layer = "overlay"
+show_in_fullscreen = true
+click_through = true
+opacity = 0.8
+position = "top-right"
+```
+
+### Settings
+
 | Key in `[minimap]` | Default | Values |
 | --- | --- | --- |
 | `enabled` | `true` | Enable the maps |
 | `compact` | `true` | Map inside the `workspace` module |
-| `floating` | `true` | Larger map when zoomed out |
+| `floating` | `true` | Enable the independent corner map |
+| `visibility` | `"overview"` | `overview` when zoomed out, `normal` outside overview, `always` at any zoom, `manual` initially hidden |
+| `layer` | `"bottom"` | `bottom` behind windows, `top` above windows, `overlay` above panels |
+| `show_in_fullscreen` | `false` | Allow a visible map over fullscreen windows. DriftWM uses the overlay layer for this. |
+| `hide_when_empty` | `false` | Hide the floating map when there are no canvas windows or fullscreen client on the map's output |
+| `click_through` | `false` | Send pointer events through the floating map. This also disables its hover hints. |
+| `opacity` | `1.0` | 0.1–1.0 for the entire floating map, including icons |
 | `position` | `"bottom-left"` | `top-left`, `top-right`, `bottom-left`, `bottom-right` |
 | `width`, `height` | `200`, `140` | 112–600 × 80–420 logical pixels for the large map |
-| `margin` | `20` | 0–120 from the chosen corner |
-| `show_icons` | `true` | Icons inside sufficiently large frames |
-| `show_viewport` | `true` | Outline of the visible canvas area |
+| `margin` | `20` | 0–120 from the chosen corner. A visible fixed panel on the same edge adds its width. |
+| `show_icons` | `true` | Icons inside sufficiently large frames on the floating map |
+| `show_viewport` | `true` | Outline of the visible canvas area on both maps |
+| `show_tooltips` | `true` | Show window titles on hover on both maps |
 
-The compact map hands over to the large map below 50.1% zoom. It switches back at 55% to avoid flickering during small corrections. The large map and rail share one output. The focus overlay and return history are per output.
+With the defaults, the floating map appears below 50.1% zoom and the rail switches to zoom controls. At 55% the floating map disappears and the compact map returns. The gap avoids flicker during small zoom adjustments. This zoom rule works even with `overview.enabled = false`. Fullscreen counts as outside overview. Use `always` with `show_in_fullscreen = true` to cover every zoom level and fullscreen.
+
+Click a window frame to focus it. Away from overview, DriftWM decides whether activation resets the zoom. Set `reset_on_activation = false` under `[zoom]` in your **DriftWM** config to keep your current scale. Selecting another window in overview or fullscreen returns you to a centered view.
+
+The map temporarily moves below mzb Settings and the local control center so their controls remain accessible. The floating map follows the panel's output, falling back to the first available display. The focus overlay and return history are per output.
+
+### Toggle and diagnose
+
+For an optional **Super+M** shortcut, add this line to the existing `[keybindings]` section of your DriftWM configuration and reload DriftWM.
+
+```toml
+"mod+m" = 'spawn "$HOME/.local/bin/menyazaebalibari" --toggle-minimap'
+```
+
+The toggle changes only the current session. In `always` and `manual` it survives zoom changes. In `overview` and `normal` it lasts until the zoom rule changes. Switching modes or disabling the floating map resets it. The fullscreen and empty-canvas filters still apply. Both `enabled` and `floating` must be on.
+
+If a map is missing, run `menyazaebalibari --check-config` and `menyazaebalibari --diagnose`. The latter compares saved settings with the layers DriftWM reports, using IPC or the state file. A preview, session toggle, zoom rule or fullscreen filter can explain a difference. A visible `bottom` layer can still be behind a window. The report omits window titles and application IDs.
 
 ## Overview
 
@@ -101,7 +152,7 @@ Leave at least one section enabled when the center is on. The layout stacks vert
 
 ## DriftWM
 
-The [standalone example](../integration/driftwm/config.toml) is also installed under `$XDG_CONFIG_HOME/menyazaebalibari/driftwm/config.toml` with paths resolved for the selected profile.
+Spatial and Full Rice install the [standalone example](../integration/driftwm/config.toml) under `$XDG_CONFIG_HOME/menyazaebalibari/driftwm/config.toml` with paths resolved for the selected profile.
 
 ### Display and input defaults
 
@@ -156,7 +207,7 @@ To change a shortcut, edit `[keybindings]` in `~/.config/driftwm/config.toml`, c
 
 `Ctrl+S` saves a draft through a temporary file in the same directory. The editor updates changed values in place where possible, preserving unrelated TOML and comments. It reads symlinked configurations but refuses to replace the link. If the config changes externally during a preview, export the draft or reload the disk version with **Revert**.
 
-**Profiles** exports a complete TOML to `menyazaebalibari/presets/` under the configuration directory. Existing names are protected. Drop another TOML there and reopen that page to preview it. A preset contains bar settings only. It does not install extra helpers, change keybindings or switch wallpaper.
+**Profiles** exports a complete TOML to `menyazaebalibari/presets/` under the configuration directory. Existing names are protected. Drop another TOML there and reopen that page to preview it. A preset replaces the full mzb draft. It does not install extra helpers, change keybindings or switch wallpaper.
 
 ## Installation and recovery
 
@@ -169,6 +220,8 @@ To change a shortcut, edit `[keybindings]` in `~/.config/driftwm/config.toml`, c
 | `$XDG_STATE_HOME/menyazaebalibari/installs/` | Private backup folders and transaction manifests |
 
 XDG defaults are `~/.config`, `~/.local/share` and `~/.local/state`. The installer accepts `--binary PATH` for an existing build. `--dry-run` previews destinations without compiling or writing files.
+
+For a fresh map-only setup run `./install.sh --profile minimap` and launch `~/.local/bin/menyazaebalibari` from DriftWM. Like Minimal, it leaves your compositor settings and autostart alone. You can add the executable to your existing autostart list. On an existing mzb installation, use **Profiles → Minimap only → Preview → Save** to switch the saved layout.
 
 Switching installation profiles is additive. It keeps existing presets, bar and DriftWM configs unless the corresponding replace flag is supplied. Installed helpers and bundled media can be refreshed and are backed up. A smaller profile does not delete assets from a larger one. For an intentional reset, inspect the plan first.
 

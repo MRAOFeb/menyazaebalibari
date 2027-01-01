@@ -1,5 +1,5 @@
 use super::{Editor, controls::*};
-use crate::config::{Config, Corner, Preset, Side};
+use crate::config::{Config, Corner, MapLayer, MapVisibility, Module, Preset, Side};
 use gtk4::{self as gtk, Box, prelude::*};
 
 // The swatches keep their individual palette when the rest of GTK is retinted.
@@ -140,13 +140,24 @@ pub(super) fn bar(s: &Editor, page: &Box, c: &Config) {
         usize::from(b.position == Side::Right),
         |c, v| c.bar.position = if v == 0 { Side::Left } else { Side::Right },
     );
-    toggle(
+    let hide = toggle(
         s,
         &basic,
         "Auto-hide until the pointer reaches the edge",
         b.autohide,
         |c, v| c.bar.autohide = v,
     );
+    let reserve = toggle(
+        s,
+        &basic,
+        "Reserve space for the panel",
+        b.reserve_space,
+        |c, v| c.bar.reserve_space = v,
+    );
+    hide.bind_property("active", &reserve, "sensitive")
+        .invert_boolean()
+        .sync_create()
+        .build();
     let size = card(page);
     step(s, &size, "Width, px", b.width, (48, 128), |c, v| {
         c.bar.width = v
@@ -170,29 +181,110 @@ pub(super) fn bar(s: &Editor, page: &Box, c: &Config) {
         (0, 100),
         |c, v| c.bar.opacity = v as f64 / 100.,
     );
+    page.append(&label("DriftWM workspace controls", "editor-heading"));
+    let controls = card(page);
+    toggle(
+        s,
+        &controls,
+        "Keyboard layout switch",
+        b.show_layout,
+        |c, v| c.bar.show_layout = v,
+    );
+    toggle(
+        s,
+        &controls,
+        "Overview button and zoom controls",
+        b.show_overview,
+        |c, v| c.bar.show_overview = v,
+    );
     note(
         page,
-        "Run menyazaebalibari --settings to bring back a hidden panel.",
+        "The floating minimap works without the panel. Run menyazaebalibari --settings to bring the panel back.",
     );
 }
 
 pub(super) fn map(s: &Editor, page: &Box, c: &Config) {
     let m = &c.minimap;
     let basic = card(page);
-    toggle(s, &basic, "Show minimap", m.enabled, |c, v| {
+    let enabled = toggle(s, &basic, "Show minimap", m.enabled, |c, v| {
         c.minimap.enabled = v
     });
-    toggle(s, &basic, "Compact map on the panel", m.compact, |c, v| {
+    let compact = toggle(s, &basic, "Compact map on the panel", m.compact, |c, v| {
         c.minimap.compact = v
     });
-    toggle(s, &basic, "Large map in overview", m.floating, |c, v| {
+    let floating = toggle(s, &basic, "Floating map", m.floating, |c, v| {
         c.minimap.floating = v
     });
-    let size = card(page);
+    let options = stack(14, "map-options");
+    page.append(&options);
+    for control in [&compact, &floating] {
+        enabled
+            .bind_property("active", control, "sensitive")
+            .sync_create()
+            .build();
+    }
+    enabled
+        .bind_property("active", &options, "sensitive")
+        .sync_create()
+        .build();
+
+    let desktop = stack(14, "map-floating");
+    options.append(&desktop);
+    floating
+        .bind_property("active", &desktop, "sensitive")
+        .sync_create()
+        .build();
+    let behavior = card(&desktop);
+    choices(
+        s,
+        &behavior,
+        "Visibility",
+        &["In overview", "Always", "Outside overview", "On demand"],
+        MapVisibility::ALL
+            .iter()
+            .position(|&v| v == m.visibility)
+            .unwrap(),
+        |c, v| c.minimap.visibility = MapVisibility::ALL[v],
+    );
+    choices(
+        s,
+        &behavior,
+        "Layer",
+        &["Below windows", "Above windows", "Overlay · above panels"],
+        MapLayer::ALL.iter().position(|&v| v == m.layer).unwrap(),
+        |c, v| c.minimap.layer = MapLayer::ALL[v],
+    );
+    toggle(
+        s,
+        &behavior,
+        "Show over fullscreen windows",
+        m.show_in_fullscreen,
+        |c, v| c.minimap.show_in_fullscreen = v,
+    );
+    toggle(
+        s,
+        &behavior,
+        "Pass clicks through to windows",
+        m.click_through,
+        |c, v| c.minimap.click_through = v,
+    );
+    toggle(
+        s,
+        &behavior,
+        "Hide on an empty canvas",
+        m.hide_when_empty,
+        |c, v| c.minimap.hide_when_empty = v,
+    );
+    note(
+        &desktop,
+        "Toggle the floating map with menyazaebalibari --toggle-minimap.",
+    );
+
+    let size = card(&desktop);
     choices(
         s,
         &size,
-        "Large map position",
+        "Position",
         &["Bottom left", "Bottom right", "Top left", "Top right"],
         Corner::ALL.iter().position(|&p| p == m.position).unwrap(),
         |c, v| c.minimap.position = Corner::ALL[v],
@@ -206,13 +298,41 @@ pub(super) fn map(s: &Editor, page: &Box, c: &Config) {
     step(s, &size, "Edge margin, px", m.margin, (0, 120), |c, v| {
         c.minimap.margin = v
     });
-    let extra = card(page);
-    toggle(s, &extra, "App icons", m.show_icons, |c, v| {
-        c.minimap.show_icons = v
-    });
+    step(
+        s,
+        &size,
+        "Opacity, %",
+        (m.opacity * 100.).round() as i32,
+        (10, 100),
+        |c, v| c.minimap.opacity = v as f64 / 100.,
+    );
+
+    let extra = card(&options);
+    toggle(
+        s,
+        &extra,
+        "App icons on the floating map",
+        m.show_icons,
+        |c, v| c.minimap.show_icons = v,
+    );
     toggle(s, &extra, "Viewport outline", m.show_viewport, |c, v| {
         c.minimap.show_viewport = v
     });
+    toggle(
+        s,
+        &extra,
+        "Window titles on hover",
+        m.show_tooltips,
+        |c, v| c.minimap.show_tooltips = v,
+    );
+    note(
+        page,
+        if !c.bar.enabled || !c.bar.contains(Module::Workspace) {
+            "The compact map needs a visible panel with the Map and keyboard layout module. The floating map works independently."
+        } else {
+            "For a standalone map, preview Minimap only in Profiles. Run menyazaebalibari --settings to reopen settings."
+        },
+    );
 }
 
 pub(super) fn overview(s: &Editor, page: &Box, c: &Config) {

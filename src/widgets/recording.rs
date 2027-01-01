@@ -50,22 +50,29 @@ pub fn create() -> GtkBox {
     badge.append(&timer);
 
     let weak = badge.downgrade();
-    glib::spawn_future_local(async move {
-        let Ok(bus) = gio::bus_get_future(gio::BusType::Session).await else {
-            return;
-        };
-        loop {
-            let start = started_at(&bus).await;
-            let Some(badge) = weak.upgrade() else { break };
-            if let Some(start) = start {
-                let elapsed = (glib::monotonic_time() as u64).saturating_sub(start);
-                timer.set_text(&elapsed_label(elapsed / 1_000_000));
+    super::run_while(
+        |cfg| cfg.bar.enabled && cfg.bar.contains(crate::config::Module::Clock),
+        move || {
+            let weak = weak.clone();
+            let timer = timer.clone();
+            async move {
+                let Ok(bus) = gio::bus_get_future(gio::BusType::Session).await else {
+                    return;
+                };
+                loop {
+                    let start = started_at(&bus).await;
+                    let Some(badge) = weak.upgrade() else { break };
+                    if let Some(start) = start {
+                        let elapsed = (glib::monotonic_time() as u64).saturating_sub(start);
+                        timer.set_text(&elapsed_label(elapsed / 1_000_000));
+                    }
+                    badge.set_visible(start.is_some());
+                    drop(badge);
+                    glib::timeout_future(Duration::from_secs(1)).await;
+                }
             }
-            badge.set_visible(start.is_some());
-            drop(badge);
-            glib::timeout_future(Duration::from_secs(1)).await;
-        }
-    });
+        },
+    );
     badge
 }
 

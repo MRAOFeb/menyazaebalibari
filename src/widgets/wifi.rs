@@ -146,6 +146,7 @@ pub fn monitor() -> Monitor<Option<Wifi>> {
 }
 
 /// Keep nm-applet's own tray actions whenever it shows a Wi-Fi signal.
+#[derive(Clone)]
 pub struct WifiSlot {
     container: GtkBox,
     fallback: Button,

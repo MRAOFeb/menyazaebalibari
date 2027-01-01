@@ -16,11 +16,13 @@ use crate::{
     util::{icon_for_class, image_for_icon},
 };
 
+mod floating;
 mod map;
+mod presentation;
 mod projects;
 mod stream;
-use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use map::{Camera, MapWindow};
+use presentation::{Presentation, Slot};
 
 // DriftWM's dynamic zoom floor can be exactly 50% on compact layouts.
 // Keep in sync with [zoom].interact_min and overview.py.
@@ -100,12 +102,41 @@ struct Pinned {
 }
 
 #[derive(Default, PartialEq)]
+struct Layers {
+    rail: bool,
+    minimap: bool,
+    overview: bool,
+    picker: bool,
+    search: bool,
+    controls: bool,
+}
+
+impl<'a> FromIterator<&'a str> for Layers {
+    fn from_iter<T: IntoIterator<Item = &'a str>>(names: T) -> Self {
+        let mut layers = Self::default();
+        for name in names {
+            match name {
+                "menyazaebalibari-bar" => layers.rail = true,
+                "menyazaebalibari-desktop-minimap" => layers.minimap = true,
+                "menyazaebalibari-overview" => layers.overview = true,
+                "menyazaebalibari-window-picker" => layers.picker = true,
+                "menyazaebalibari-window-search" => layers.search = true,
+                "menyazaebalibari-bar-settings" | "menyazaebalibari-control-popup" => {
+                    layers.controls = true
+                }
+                _ => {}
+            }
+        }
+        layers
+    }
+}
+
+#[derive(Default, PartialEq)]
 struct Snapshot {
     layout_short: String,
     windows: Vec<MapWindow>,
     active_output: Option<String>,
-    picker_active: bool,
-    search_active: bool,
+    layers: Layers,
     fullscreen: HashMap<String, Option<u64>>,
     pinned: Vec<(String, [i32; 2], [i32; 2])>,
     views: HashMap<String, [Option<f64>; 3]>,
@@ -131,7 +162,10 @@ fn driftwm_state_path() -> Option<PathBuf> {
 
 pub fn is_driftwm() -> bool {
     if std::env::var("XDG_CURRENT_DESKTOP")
-        .map(|s| s.eq_ignore_ascii_case("driftwm"))
+        .map(|s| {
+            s.split(':')
+                .any(|name| name.eq_ignore_ascii_case("driftwm"))
+        })
         .unwrap_or(false)
     {
         return true;
@@ -142,10 +176,13 @@ pub fn is_driftwm() -> bool {
     {
         return false;
     }
-    driftwm_state_path().is_some_and(|p| p.exists())
+    // A standalone install need not have our example's [env] section.
+    // The IPC socket can appear before DriftWM writes its first state file.
+    stream::socket_path().is_some_and(|p| p.exists())
+        || driftwm_state_path().is_some_and(|p| p.exists())
 }
 
-fn parse_driftwm_state(content: &str) -> Snapshot {
+fn parse_driftwm_state(content: &str) -> Option<Snapshot> {
     let mut state = Snapshot::default();
     for line in content.lines() {
         let Some((key, value)) = line.split_once('=') else {
@@ -157,18 +194,17 @@ fn parse_driftwm_state(content: &str) -> Snapshot {
             .unwrap_or(("", key));
         match field {
             "layout_short" => state.layout_short = value.to_owned(),
+            "layers" => state.layers = value.split(',').map(str::trim).collect(),
             "windows" => {
-                let wins: Vec<DriftWindow> = serde_json::from_str(value).unwrap_or_default();
+                let wins: Vec<DriftWindow> = serde_json::from_str(value).ok()?;
                 state.windows = wins.into_iter().filter_map(DriftWindow::into_map).collect();
             }
             "fullscreen" if value.starts_with('{') => {
-                let id = serde_json::from_str::<serde_json::Value>(value)
-                    .ok()
-                    .and_then(|w| w["id"].as_u64());
+                let id = serde_json::from_str::<serde_json::Value>(value).ok()?["id"].as_u64();
                 state.fullscreen.insert(output.to_owned(), id);
             }
             "pinned" => {
-                let items: Vec<Pinned> = serde_json::from_str(value).unwrap_or_default();
+                let items: Vec<Pinned> = serde_json::from_str(value).ok()?;
                 state.pinned.extend(
                     items
                         .into_iter()
@@ -187,14 +223,52 @@ fn parse_driftwm_state(content: &str) -> Snapshot {
             _ => {}
         }
     }
-    state
+    Some(state)
 }
 
-fn fetch_driftwm_workspaces() -> Snapshot {
-    let content = driftwm_state_path()
-        .and_then(|p| fs::read_to_string(p).ok())
-        .unwrap_or_default();
-    parse_driftwm_state(&content)
+fn fetch_driftwm_workspaces() -> Option<Snapshot> {
+    let content = fs::read_to_string(driftwm_state_path()?).ok()?;
+    let state = parse_driftwm_state(&content)?;
+    // A failed or partial read during IPC recovery must not clear the live map.
+    state
+        .views
+        .values()
+        .any(|v| matches!(v, [Some(_), Some(_), Some(z)] if *z > 0.))
+        .then_some(state)
+}
+
+/// Keep support reports free of window titles, project names and app IDs.
+pub fn diagnose() -> Result<String, String> {
+    let (source, state) = match stream::current() {
+        Ok(state) => ("IPC", state),
+        Err(_) => (
+            "state file (IPC unavailable)",
+            fetch_driftwm_workspaces()
+                .ok_or("No DriftWM IPC or readable state file. The minimap requires DriftWM.")?,
+        ),
+    };
+    Ok(state.summary(source))
+}
+
+impl Snapshot {
+    fn summary(&self, source: &str) -> String {
+        let zoom = self
+            .views
+            .get("")
+            .and_then(|v| v[2])
+            .map_or_else(|| "unknown".to_string(), |z| format!("{:.1}%", 100. * z));
+        format!(
+            "DriftWM via {source} · zoom {zoom} · canvas windows={} fullscreen={}\n\
+             Reported layers · panel={} floating={} overview={} picker={} controls={}",
+            self.windows.len(),
+            self.fullscreen.len(),
+            self.layers.rail,
+            self.layers.minimap,
+            self.layers.overview,
+            self.layers.picker,
+            self.layers.controls,
+        )
+    }
 }
 
 fn special_dispatch(name: &str) -> String {
@@ -324,7 +398,7 @@ fn run_driftwm(args: &[impl AsRef<std::ffi::OsStr>]) -> bool {
     }
 }
 
-fn pick(window: &MapWindow, from_overview: bool) {
+fn pick(window: &MapWindow, confirm: bool) {
     let args = pick_args(window);
     let target = window.id;
     std::thread::spawn(move || {
@@ -333,18 +407,13 @@ fn pick(window: &MapWindow, from_overview: bool) {
         if let Some(id) = target
             && let Ok(mut client) = stream::Client::connect()
         {
-            if let Err(error) = client.select(id, from_overview) {
+            if let Err(error) = client.select(id, confirm) {
                 eprintln!("[driftwm] Could not select window {id}: {error}");
             }
-        } else if run_driftwm(&args) && from_overview && target.is_some() {
+        } else if run_driftwm(&args) && confirm && target.is_some() {
             run_driftwm(&["msg", "action", "center-window"]);
         }
     });
-}
-
-// Hysteresis keeps both layer surfaces stable during small touchpad corrections.
-fn use_large_map(zoom: f64, was_large: bool) -> bool {
-    zoom < if was_large { 0.55 } else { PICK_LIMIT }
 }
 
 fn layout_text(code: &str) -> String {
@@ -375,6 +444,7 @@ fn bind_overview(button: &Button, hints: bool) {
         if let Some(b) = target.upgrade() {
             b.set_visible(
                 cfg.overview.enabled
+                    && cfg.bar.show_overview
                     && (!hints || cfg.overview.letters)
                     && crate::cli::helper(false).is_some(),
             );
@@ -468,26 +538,30 @@ fn center_outside(state: &Snapshot, display: &gtk::gdk::Display) -> bool {
     true
 }
 
-fn place_minimap(window: &gtk::ApplicationWindow, cfg: &crate::config::Config) {
-    let m = &cfg.minimap;
-    let (x, y) = (m.position.left(), m.position.top());
-    let same_edge = x == (cfg.bar.position == crate::config::Side::Left);
-    let dx = if same_edge && cfg.bar.enabled && !cfg.bar.autohide {
-        cfg.bar.width
-    } else {
-        0
+enum MapEvent {
+    Snapshot(Snapshot),
+    Refresh,
+    Toggle,
+}
+
+// An output can change size or scale in place without any new windows,
+// layout changes or monitor hotplug. Re-project after GDK updates its geometry.
+fn watch_outputs(display: &gtk::gdk::Display, changed: impl Fn() + Clone + 'static) {
+    let monitors = display.monitors();
+    let hotplug = changed.clone();
+    let observe = move |list: &gtk::gio::ListModel, start: u32, count: u32| {
+        for i in start..start + count {
+            if let Some(m) = list.item(i).and_downcast::<gtk::gdk::Monitor>() {
+                let refresh = changed.clone();
+                m.connect_geometry_notify(move |_| refresh());
+            }
+        }
     };
-    for (edge, anchor, margin) in [
-        (Edge::Left, x, m.margin + dx),
-        (Edge::Right, !x, m.margin + dx),
-        (Edge::Top, y, m.margin),
-        (Edge::Bottom, !y, m.margin),
-    ] {
-        window.set_anchor(edge, anchor);
-        window.set_margin(edge, if anchor { margin } else { 0 });
-    }
-    window.set_default_size(m.width, m.height);
-    window.set_size_request(m.width, m.height);
+    observe(&monitors, 0, monitors.n_items());
+    monitors.connect_items_changed(move |list, start, _, count| {
+        observe(list, start, count);
+        hotplug();
+    });
 }
 
 pub fn drift_maps(
@@ -497,7 +571,17 @@ pub fn drift_maps(
 ) -> Box {
     let icons = map::Icons::new(&WidgetExt::display(rail));
     let bar = Box::new(Orientation::Vertical, 0);
-    let (small, rail_map) = map::compact(icons.clone(), true, |w| pick(w, false));
+    let confirm_pick = std::rc::Rc::new(std::cell::Cell::new(false));
+    let confirm = confirm_pick.clone();
+    let application = app.downgrade();
+    let select = move |w: &MapWindow| {
+        // Release the picker's keyboard before requesting canvas focus.
+        if let Some(app) = application.upgrade() {
+            app.activate_action("picker-command", Some(&"Close".to_variant()));
+        }
+        pick(w, confirm.get());
+    };
+    let (small, rail_map) = map::compact(icons.clone(), true, select.clone());
     let (slot, percent) = map_slot(&small);
     bar.append(&slot);
     let overview = Button::from_icon_name("view-grid-symbolic");
@@ -507,134 +591,152 @@ pub fn drift_maps(
     let layout = layout_switch();
     bar.append(&overview);
     bar.append(&layout);
-    let desktop = gtk::ApplicationWindow::new(app);
-    desktop.add_css_class("desktop-minimap");
-    desktop.init_layer_shell();
-    desktop.set_namespace(Some("menyazaebalibari-desktop-minimap"));
-    desktop.set_layer(Layer::Bottom);
-    desktop.set_keyboard_mode(KeyboardMode::None);
-    desktop.set_exclusive_zone(-1);
+    let (large, desktop_map) = map::compact(icons.clone(), false, select);
+    let desktop = std::rc::Rc::new(floating::Floating::new(app, &large));
     let settings_window = desktop.clone();
-    let application = app.downgrade();
-    let (large, desktop_map) = map::compact(icons.clone(), false, move |w| {
-        // A minimap click bypasses the compositor's normal pick path. Give
-        // the keyboard back before requesting focus on the canvas.
-        if let Some(app) = application.upgrade() {
-            app.activate_action("picker-command", Some(&"Close".to_variant()));
-        }
-        pick(w, true);
-    });
-    desktop.set_child(Some(&large));
-
-    let overviews = map::Overviews::install(app, icons.clone(), desktop_map.clone());
+    let overviews =
+        map::Overviews::install(app, icons.clone(), [rail_map.clone(), desktop_map.clone()]);
     let mut projects = projects::Projects::default();
     let mut previous: Option<Snapshot> = None;
-    let mut large_active = false;
-    let rail = rail.downgrade();
+    let mut fullscreen_frames = map::FullscreenFrames::default();
+    let mut presentation = Presentation::default();
+    let mut in_overview = false;
+    let parent = rail.downgrade();
+    let workspace = bar.downgrade();
     let slot = slot.downgrade();
-    // A configuration preview must repaint even when the compositor is idle.
-    let update = std::rc::Rc::new(std::cell::RefCell::new(
-        move |incoming: Option<Snapshot>| {
-            let force = incoming.is_none();
-            let Some(mut state) = incoming.or_else(|| previous.take()) else {
-                return;
-            };
-            let cfg = crate::config::current();
-            let (Some(rail), Some(slot)) = (rail.upgrade(), slot.upgrade()) else {
-                return;
-            };
-            let display = WidgetExt::display(&rail);
-            let Some(monitor) = rail
-                .surface()
-                .and_then(|s| display.monitor_at_surface(&s))
-                .or_else(|| display.monitors().item(0)?.downcast().ok())
-            else {
-                return;
-            };
-            let output = monitor.connector().unwrap_or_default();
-            let g = monitor.geometry();
-            let size = [g.width() as f64, g.height() as f64];
-            let camera = viewport(&state, &output, size);
-            let zoom = camera
-                .as_ref()
-                .map(|c| size[0] / c.viewport[0])
-                .unwrap_or(1.);
-            let hidden = state.fullscreen.contains_key(output.as_str());
-            let show_large = !hidden && use_large_map(zoom, large_active);
-            projects.annotate(&mut state.windows);
-            if previous.as_ref() == Some(&state) && large_active == show_large {
-                return;
+    // Previews and shortcuts must also work when an idle compositor sends no frames.
+    let update = std::rc::Rc::new(std::cell::RefCell::new(move |event: MapEvent| {
+        match event {
+            MapEvent::Snapshot(mut state) => {
+                projects.annotate(&mut state.windows);
+                if let Some(old) = &previous {
+                    if old == &state {
+                        return;
+                    }
+                    fullscreen_frames.track(old, &state);
+                }
+                previous = Some(state);
             }
-            center.set_outside(center_outside(&state, &display));
-            let code = layout_text(&state.layout_short);
-            if layout.label().as_deref() != Some(code.as_str()) {
-                layout.set_label(&code);
-                layout.set_visible(!code.is_empty());
-                layout
-                    .set_tooltip_text(Some(&format!("Keyboard layout · {code} · Click to switch")));
-                crate::util::class(&layout, "alternate", !code.is_empty() && code != "EN");
-            }
-            icons.refresh(&display, &state.windows);
-            let occupied = if !cfg.bar.enabled || cfg.bar.autohide {
-                0
-            } else {
-                cfg.bar.width
-            };
-            overviews
-                .borrow_mut()
-                .update(&display, &state, &monitor, occupied);
-            if force {
-                slot.queue_draw();
-                large.queue_draw();
-            }
-            let floating = show_large && cfg.minimap.enabled && cfg.minimap.floating;
-            slot.set_visible(
-                (cfg.minimap.enabled && cfg.minimap.compact)
-                    || (show_large && cfg.overview.enabled),
+            MapEvent::Toggle => presentation.toggle(),
+            MapEvent::Refresh => {}
+        }
+        let (Some(state), Some(rail), Some(slot)) =
+            (previous.as_ref(), parent.upgrade(), slot.upgrade())
+        else {
+            return;
+        };
+        let cfg = crate::config::current();
+        let display = WidgetExt::display(&rail);
+        let Some(monitor) = rail
+            .surface()
+            .and_then(|s| display.monitor_at_surface(&s))
+            .or_else(|| display.monitors().item(0)?.downcast().ok())
+        else {
+            return;
+        };
+        let output = monitor.connector().unwrap_or_default();
+        let g = monitor.geometry();
+        let size = [g.width() as f64, g.height() as f64];
+        let camera = viewport(state, &output, size);
+        let zoom = camera
+            .as_ref()
+            .map(|c| size[0] / c.viewport[0])
+            .unwrap_or(1.);
+        let fullscreen = state.fullscreen.contains_key(output.as_str());
+        let view = presentation.update(
+            &cfg,
+            zoom,
+            fullscreen,
+            state.windows.is_empty() && !fullscreen,
+        );
+
+        center.set_outside(center_outside(state, &display));
+        let code = layout_text(&state.layout_short);
+        layout.set_visible(cfg.bar.show_layout && !code.is_empty());
+        if layout.label().as_deref() != Some(code.as_str()) {
+            layout.set_label(&code);
+            layout.set_tooltip_text(Some(&format!("Keyboard layout · {code} · Click to switch")));
+            crate::util::class(&layout, "alternate", !code.is_empty() && code != "EN");
+        }
+        let floating_windows = view.floating.map(|_| {
+            fullscreen_frames.project(
+                state.windows.clone(),
+                state.fullscreen.get(output.as_str()).copied().flatten(),
+            )
+        });
+        if cfg.overview.enabled || (floating_windows.is_some() && cfg.minimap.show_icons) {
+            icons.refresh(
+                &display,
+                floating_windows.as_deref().unwrap_or(&state.windows),
             );
-            if show_large {
+        }
+        overviews
+            .borrow_mut()
+            .update(&display, state, &monitor, view.floating.is_some());
+        slot.set_visible(view.slot != Slot::Hidden);
+        if let Some(workspace) = workspace.upgrade() {
+            workspace
+                .set_visible(slot.get_visible() || overview.get_visible() || layout.get_visible());
+        }
+        match view.slot {
+            Slot::Compact => {
+                slot.set_visible_child_name("map");
+                rail_map.update(state.windows.clone(), camera.clone());
+            }
+            Slot::Zoom => {
                 let value = format!("{:.0}%", zoom * 100.);
                 if percent.text() != value {
                     percent.set_text(&value);
                 }
-                if desktop.monitor().as_ref() != Some(&monitor) {
-                    desktop.set_monitor(Some(&monitor));
-                }
-                desktop_map.update(state.windows.clone(), camera);
+                slot.set_visible_child_name("zoom");
+            }
+            Slot::Hidden => {}
+        }
+        if let Some(windows) = floating_windows {
+            desktop_map.update(windows, camera);
+        }
+        // Focusing a canvas window alone leaves a fullscreen client covering it.
+        // At normal zoom, respect DriftWM's reset_on_activation setting.
+        confirm_pick.set(view.overview || fullscreen);
+        if in_overview != view.overview {
+            in_overview = view.overview;
+            crate::util::class(&overview, "active", view.overview);
+            overview.set_icon_name(if view.overview {
+                "view-restore-symbolic"
             } else {
-                rail_map.update(state.windows.clone(), camera);
-            }
-            if show_large != large_active {
-                slot.set_visible_child_name(if show_large { "zoom" } else { "map" });
-                crate::util::class(&overview, "active", show_large);
-                overview.set_icon_name(if show_large {
-                    "view-restore-symbolic"
-                } else {
-                    "view-grid-symbolic"
-                });
-                overview.set_tooltip_text(Some(if show_large {
-                    "Zoom in on window · Super+S"
-                } else {
-                    "Window overview · Super+S"
-                }));
-                large_active = show_large;
-            }
-            if desktop.is_visible() != floating {
-                // Reusing a frame clock with a pending hover frame trips a GDK
-                // assertion. Wait until the next show so pointer leave has run.
-                if floating && desktop.is_realized() {
-                    WidgetExt::unrealize(&desktop);
-                }
-                desktop.set_visible(floating);
-            }
-            previous = Some(state);
-        },
-    ));
+                "view-grid-symbolic"
+            });
+            overview.set_tooltip_text(Some(if view.overview {
+                "Zoom in on window · Super+S"
+            } else {
+                "Window overview · Super+S"
+            }));
+        }
+        desktop.update(&monitor, view.floating, state.layers.controls);
+    }));
     let snapshots = update.clone();
-    stream::subscribe(move |state| snapshots.borrow_mut()(Some(state)));
+    let request_snapshot =
+        stream::subscribe(move |state| snapshots.borrow_mut()(MapEvent::Snapshot(state)));
+    let toggle = gtk::gio::SimpleAction::new("toggle-minimap", None);
+    let shortcut = update.clone();
+    toggle.connect_activate(move |_, _| shortcut.borrow_mut()(MapEvent::Toggle));
+    app.add_action(&toggle);
+    let monitors = update.clone();
+    let panel = rail.downgrade();
+    watch_outputs(&WidgetExt::display(rail), move || {
+        request_snapshot();
+        let refresh = monitors.clone();
+        let panel = panel.clone();
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(rail) = panel.upgrade() {
+                rail.queue_draw();
+            }
+            refresh.borrow_mut()(MapEvent::Refresh);
+        });
+    });
     crate::config::listen(move |cfg| {
-        place_minimap(&settings_window, cfg);
-        update.borrow_mut()(None);
+        settings_window.configure(cfg);
+        update.borrow_mut()(MapEvent::Refresh);
     });
     bar
 }
@@ -724,10 +826,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn state_file_fallback_knows_about_modal_layers_and_omits_personal_data() {
+        let snapshot = parse_driftwm_state(concat!(
+            "x=0\ny=0\nzoom=0.4\n",
+            "layers=menyazaebalibari-bar-settings,menyazaebalibari-desktop-minimap,private-service\n",
+            r#"windows=[{"id":20,"title":"private-title","app_id":"private-app"}]"#
+        )).unwrap();
+        assert!(snapshot.layers.controls && snapshot.layers.minimap);
+        assert!(!snapshot.layers.rail);
+        let output = snapshot.summary("test");
+        assert!(output.contains("zoom 40.0%") && output.contains("floating=true"));
+        assert!(!output.contains("private"));
+        assert!(parse_driftwm_state("x=0\ny=0\nzoom=1\nwindows=[{").is_none());
+    }
+
+    #[test]
     fn center_keeps_refreshing_when_partly_visible_or_zoomed_out() {
         let mut state = parse_driftwm_state(
             r#"windows=[{"id":2,"app_id":"org.menyazaebalibari.Bar","position":[0,0],"size":[776,544]}]"#,
-        );
+        ).unwrap();
         let window = state.windows.pop().unwrap();
         let mut camera = Camera {
             center: [1347., 0.],
@@ -757,7 +874,10 @@ mod tests {
         assert_eq!(layout_text("de"), "DE");
         assert_eq!(layout_text(""), "");
         assert_eq!(layout_text("latam"), "LAT");
-        assert_eq!(parse_driftwm_state("layout_short=de").layout_short, "de");
+        assert_eq!(
+            parse_driftwm_state("layout_short=de").unwrap().layout_short,
+            "de"
+        );
     }
 
     #[test]
@@ -791,7 +911,7 @@ mod tests {
 
     #[test]
     fn test_parse_driftwm_state_empty() {
-        let data = parse_driftwm_state("x=0\ny=0\nzoom=1.000\n");
+        let data = parse_driftwm_state("x=0\ny=0\nzoom=1.000\n").unwrap();
         assert!(data.windows.is_empty());
         assert!(data.fullscreen.is_empty());
         assert_eq!(
@@ -811,7 +931,7 @@ mod tests {
             "]\n",
             "outputs.Virtual-1.fullscreen={\"app_id\":\"mpv\",\"title\":\"video\"}\n"
         );
-        let data = parse_driftwm_state(state);
+        let data = parse_driftwm_state(state).unwrap();
         assert_eq!(data.windows.len(), 2);
         assert_eq!(data.windows[0].size, [1200, 800]);
         assert!(data.windows[0].focused);
@@ -822,7 +942,7 @@ mod tests {
     fn pick_uses_exact_window_id_for_duplicate_apps() {
         let state = parse_driftwm_state(
             r#"windows=[{"id":1,"app_id":"kitty"},{"id":83,"app_id":"kitty"},{"app_id":"legacy","position":[40,-25]}]"#,
-        );
+        ).unwrap();
         assert_eq!(pick_args(&state.windows[1]), ["msg", "focus", "--id", "83"]);
         assert_eq!(pick_args(&state.windows[2]), ["msg", "camera", "40", "-25"]);
     }
@@ -831,27 +951,18 @@ mod tests {
     fn missing_app_identity_does_not_make_a_window_unreachable() {
         let state = parse_driftwm_state(
             r#"windows=[{"id":0,"position":[200,0],"size":[200,100]},{"id":2,"is_widget":true}]"#,
-        );
+        )
+        .unwrap();
         assert_eq!(state.windows.len(), 1);
         assert_eq!(state.windows[0].title, "Window 0");
         assert_eq!(state.windows[0].id, Some(0));
     }
 
     #[test]
-    fn switch_maps_without_flapping() {
-        assert!(use_large_map(0.10, false));
-        assert!(!use_large_map(1., true));
-        assert!(use_large_map(0.5, true));
-        assert!(use_large_map(0.5, false));
-        assert!(use_large_map(0.52, true));
-        assert!(!use_large_map(0.52, false));
-    }
-
-    #[test]
     fn uses_output_camera_as_canvas_center_at_any_zoom() {
         let s = parse_driftwm_state(
             "x=10\ny=20\nzoom=1\noutputs.DP-1.camera_x=-1727\noutputs.DP-1.camera_y=1432\noutputs.DP-1.zoom=2",
-        );
+        ).unwrap();
         let c = viewport(&s, "DP-1", [1920., 1080.]).unwrap();
         assert_eq!(c.viewport, [960., 540.]);
         assert_eq!(c.center, [-1727., 1432.]);

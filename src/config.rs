@@ -109,6 +109,9 @@ pub struct Bar {
     pub spacing: i32,
     pub opacity: f64,
     pub autohide: bool,
+    pub reserve_space: bool,
+    pub show_layout: bool,
+    pub show_overview: bool,
     pub top: Vec<Module>,
     pub middle: Vec<Module>,
     pub bottom: Vec<Module>,
@@ -124,6 +127,9 @@ impl Default for Bar {
             spacing: 5,
             opacity: 0.91,
             autohide: false,
+            reserve_space: true,
+            show_layout: true,
+            show_overview: true,
             top: vec![Workspace],
             middle: vec![Clock, Tray],
             bottom: vec![System, Wifi, Bluetooth, Speaker, Mic, Battery, Center],
@@ -132,13 +138,27 @@ impl Default for Bar {
 }
 
 impl Bar {
+    /// Keep our own controls clear of a visible rail, even when maximized
+    /// applications are allowed to extend under it.
+    pub fn inset(&self) -> i32 {
+        if self.enabled && !self.autohide {
+            self.width
+        } else {
+            0
+        }
+    }
+
+    pub fn contains(&self, module: Module) -> bool {
+        self.groups().iter().any(|group| group.contains(&module))
+    }
+
     pub fn groups(&self) -> [&[Module]; 3] {
         [&self.top, &self.middle, &self.bottom]
     }
     pub fn disabled(&self) -> Vec<Module> {
         Module::ALL
             .into_iter()
-            .filter(|m| !self.groups().iter().any(|g| g.contains(m)))
+            .filter(|m| !self.contains(*m))
             .collect()
     }
 
@@ -184,18 +204,59 @@ impl Corner {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MapVisibility {
+    Overview,
+    Always,
+    Normal,
+    Manual,
+}
+
+impl MapVisibility {
+    pub const ALL: [Self; 4] = [Self::Overview, Self::Always, Self::Normal, Self::Manual];
+
+    pub fn visible(self, overview: bool) -> bool {
+        match self {
+            Self::Overview => overview,
+            Self::Always => true,
+            Self::Normal => !overview,
+            Self::Manual => false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MapLayer {
+    Bottom,
+    Top,
+    Overlay,
+}
+
+impl MapLayer {
+    pub const ALL: [Self; 3] = [Self::Bottom, Self::Top, Self::Overlay];
+}
+
 #[derive(Debug, PartialEq, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Minimap {
     pub enabled: bool,
     pub compact: bool,
     pub floating: bool,
+    pub visibility: MapVisibility,
+    pub layer: MapLayer,
+    pub show_in_fullscreen: bool,
+    pub hide_when_empty: bool,
+    pub click_through: bool,
+    pub opacity: f64,
     pub position: Corner,
     pub width: i32,
     pub height: i32,
     pub margin: i32,
     pub show_icons: bool,
     pub show_viewport: bool,
+    pub show_tooltips: bool,
 }
 impl Default for Minimap {
     fn default() -> Self {
@@ -203,12 +264,19 @@ impl Default for Minimap {
             enabled: true,
             compact: true,
             floating: true,
+            visibility: MapVisibility::Overview,
+            layer: MapLayer::Bottom,
+            show_in_fullscreen: false,
+            hide_when_empty: false,
+            click_through: false,
+            opacity: 1.0,
             position: Corner::BottomLeft,
             width: 200,
             height: 140,
             margin: 20,
             show_icons: true,
             show_viewport: true,
+            show_tooltips: true,
         }
     }
 }
@@ -310,6 +378,7 @@ impl Config {
         range!(minimap.width, 112, 600);
         range!(minimap.height, 80, 420);
         range!(minimap.margin, 0, 120);
+        range!(minimap.opacity, 0.1, 1.0);
         range!(overview.history_limit, 0, 256);
         range!(overview.timeout, 3, 120);
         range!(center.width, 380, 1400);
@@ -390,6 +459,24 @@ mod tests {
         let minimal = Config::parse(include_str!("../profiles/minimal.toml")).unwrap();
         assert!(!minimal.minimap.enabled && !minimal.overview.enabled);
         assert!(minimal.bar.disabled().contains(&Module::Workspace));
+        let map = Config::parse(include_str!("../profiles/minimap.toml")).unwrap();
+        assert!(
+            !map.bar.enabled && !map.overview.enabled && !map.center.enabled && !map.center.osd
+        );
+        assert!(map.minimap.enabled && map.minimap.floating && !map.minimap.compact);
+        assert_eq!(map.minimap.layer, MapLayer::Overlay);
+        assert_eq!(map.minimap.visibility, MapVisibility::Always);
+        assert_eq!(Config::parse(&map.text()).unwrap(), map);
+    }
+
+    #[test]
+    fn old_map_switches_still_gate_both_surfaces() {
+        let c = Config::parse("[minimap]\ncompact=false\nfloating=false").unwrap();
+        assert!(!c.minimap.compact && !c.minimap.floating);
+        assert_eq!(c.minimap.visibility, MapVisibility::Overview);
+        assert_eq!(c.minimap.layer, MapLayer::Bottom);
+        assert!(!c.minimap.show_in_fullscreen && !c.minimap.click_through);
+        assert!(c.bar.reserve_space && c.bar.show_layout && c.bar.show_overview);
     }
 
     #[test]
@@ -400,6 +487,12 @@ mod tests {
             "[bar]\ntop=['tray']",
             "[bar]\nwidth=30",
             "[minimap]\nposition='center'",
+            "[minimap]\nvisibility='sometimes'",
+            "[minimap]\nlayer='foreground'",
+            "[minimap]\nopacity=0.0",
+            "[minimap]\nopacity=nan",
+            "[minimap]\nopacity=1.01",
+            "[minimap]\nclick_through='false'",
             "[overview]\nhistory_limit=300",
             "[theme]\naccent='#123asd'",
             "[theme]\nfont='\";color:red;'",

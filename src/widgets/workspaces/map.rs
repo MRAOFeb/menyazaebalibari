@@ -374,6 +374,43 @@ pub(super) struct MiniMap {
     drawing: gtk4::glib::WeakRef<gtk4::DrawingArea>,
 }
 
+// DriftWM moves fullscreen clients out of the canvas inventory. Remember
+// their last frames even if the map is first opened while already fullscreen.
+#[derive(Default)]
+pub(super) struct FullscreenFrames(HashMap<u64, MapWindow>);
+
+impl FullscreenFrames {
+    pub(super) fn track(&mut self, previous: &super::Snapshot, next: &super::Snapshot) {
+        self.0
+            .retain(|id, _| next.fullscreen.values().any(|v| *v == Some(*id)));
+        for &id in next.fullscreen.values().flatten() {
+            if !self.0.contains_key(&id)
+                && let Some(w) = previous.windows.iter().find(|w| w.id == Some(id))
+            {
+                self.0.insert(id, w.clone());
+            }
+        }
+    }
+
+    pub(super) fn project(
+        &self,
+        mut windows: Vec<MapWindow>,
+        fullscreen: Option<u64>,
+    ) -> Vec<MapWindow> {
+        if let Some(id) = fullscreen {
+            if !windows.iter().any(|w| w.id == Some(id))
+                && let Some(window) = self.0.get(&id)
+            {
+                windows.push(window.clone());
+            }
+            for w in &mut windows {
+                w.focused = w.id == Some(id);
+            }
+        }
+        windows
+    }
+}
+
 impl MiniMap {
     pub(super) fn update(&self, windows: Vec<MapWindow>, camera: Option<Camera>) {
         let mut state = self.state.borrow_mut();
@@ -418,7 +455,9 @@ impl MiniMap {
         let cursor_change = state.hover.is_some() != hover.is_some();
         state.hover = hover;
         let limit = if state.compact { 72 } else { 40 };
-        let title = hover.map(|i| overview::short_title(&state.windows[i], limit));
+        let title = hover
+            .filter(|_| crate::config::current().minimap.show_tooltips)
+            .map(|i| overview::short_title(&state.windows[i], limit));
         drop(state);
         if cursor_change {
             area.set_cursor_from_name(hover.map(|_| "pointer"));
@@ -512,6 +551,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fullscreen_retains_frame_and_icon_until_the_client_leaves() {
+        use super::super::parse_driftwm_state;
+        let canvas = parse_driftwm_state(
+            r#"windows=[{"id":0,"app_id":"video","position":[30,-20]},{"id":1,"app_id":"editor","is_focused":true}]"#,
+        ).unwrap();
+        let fullscreen = parse_driftwm_state(
+            "outputs.DP-1.fullscreen={\"id\":0}\nwindows=[{\"id\":1,\"app_id\":\"editor\"}]",
+        )
+        .unwrap();
+        let mut frames = FullscreenFrames::default();
+        frames.track(&canvas, &fullscreen);
+        frames.track(&fullscreen, &fullscreen);
+        let shown = frames.project(fullscreen.windows.clone(), Some(0));
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[1].app_id, "video");
+        assert_eq!(shown[1].position, [30, -20]);
+        assert!(shown[1].focused && !shown[0].focused);
+        assert_eq!(frames.project(canvas.windows.clone(), Some(0)).len(), 2);
+        assert_eq!(frames.project(fullscreen.windows.clone(), None).len(), 1);
+        frames.track(&fullscreen, &Default::default());
+        assert!(frames.project(vec![], Some(0)).is_empty());
+    }
+
+    #[test]
     fn picker_preview_survives_snapshot_and_releases_to_live_focus() {
         let mini = MiniMap::default();
         let first = MapWindow {
@@ -590,7 +653,8 @@ mod tests {
         let Ok(path) = std::env::var("DRIFTWM_TEST_STATE") else {
             return;
         };
-        let snapshot = super::super::parse_driftwm_state(&std::fs::read_to_string(path).unwrap());
+        let snapshot =
+            super::super::parse_driftwm_state(&std::fs::read_to_string(path).unwrap()).unwrap();
         let windows = &snapshot.windows;
         assert!(!windows.is_empty());
         let camera = super::super::viewport(&snapshot, "", [1920., 1080.]);

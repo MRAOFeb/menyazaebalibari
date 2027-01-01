@@ -11,12 +11,14 @@ Usage: menyazaebalibari [COMMAND]
   --settings              Edit the panel with a live preview
   --open-center           Open the control center on the canvas
   --open-here             Toggle the control center beside the bar
+  --toggle-minimap        Show or hide the floating DriftWM map for this session
   --reload                Reload the current configuration
   --overview              Show all windows or center the selected one
   --hints                 Select a window by letter
   --cancel                Restore the view saved on entering overview
   --search                Search window titles with fuzzel
   --check-config [PATH]   Check a TOML file without starting GTK
+  --diagnose              Report saved settings and live DriftWM layers without titles
   --print-default         Print a complete default configuration
   --version               Print the version
   --help                  Show this help";
@@ -35,12 +37,10 @@ pub fn helper(search: bool) -> Option<PathBuf> {
 /// A signed width is passed to both hotkey and in-panel launches. A negative
 /// inset reserves the left edge. Hidden panels don't reserve canvas space.
 pub fn rail_argument(bar: &config::Bar) -> String {
-    let width = if !bar.enabled || bar.autohide {
-        0
-    } else if bar.position == config::Side::Left {
-        -bar.width
+    let width = if bar.position == config::Side::Left {
+        -bar.inset()
     } else {
-        bar.width
+        bar.inset()
     };
     format!("--rail={width}")
 }
@@ -82,12 +82,35 @@ pub fn standalone(args: &[String]) -> Result<Option<ExitCode>, String> {
                 println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
             }
             "--print-default" => print!("{}", config::Config::default().text()),
+            "--diagnose" => {
+                let text = file::read(&file::path())?;
+                let cfg = config::Config::parse(text.as_deref().unwrap_or_default())?;
+                let m = &cfg.minimap;
+                let compact = cfg.bar.enabled
+                    && cfg.bar.contains(config::Module::Workspace)
+                    && m.enabled
+                    && m.compact;
+                let source = if text.is_some() { "Saved" } else { "Default" };
+                println!(
+                    "{source} settings · panel={} compact={} floating={} mode={:?} layer={:?}",
+                    cfg.bar.enabled,
+                    compact,
+                    m.enabled && m.floating,
+                    m.visibility,
+                    m.layer
+                );
+                println!(
+                    "Floating map · fullscreen={} hide_when_empty={} click_through={}",
+                    m.show_in_fullscreen, m.hide_when_empty, m.click_through
+                );
+                println!("{}", crate::widgets::workspaces::diagnose()?);
+            }
             "--overview" | "--hints" | "--search" | "--cancel" => script(command)?,
             "--reload" => {
                 file::load(&file::path())?;
                 return Ok(None);
             }
-            "--settings" | "--open-center" | "--open-here" => return Ok(None),
+            "--settings" | "--open-center" | "--open-here" | "--toggle-minimap" => return Ok(None),
             _ => return Err(HELP.into()),
         },
         _ => return Err(HELP.into()),

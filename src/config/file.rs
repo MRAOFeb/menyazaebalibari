@@ -147,6 +147,22 @@ pub fn save(target: &Path, expected: Option<&str>, text: &str) -> Result<(), Str
 mod tests {
     use super::*;
     #[test]
+    fn save_a_standalone_overlay_over_a_partial_legacy_config() {
+        let old = "# custom\n[bar]\nwidth = 68 # keep\n[minimap]\nfloating = false # switch\n";
+        let mut c = Config::parse(old).unwrap();
+        c.bar.enabled = false;
+        c.minimap.floating = true;
+        c.minimap.visibility = super::super::MapVisibility::Always;
+        c.minimap.layer = super::super::MapLayer::Overlay;
+        c.minimap.click_through = true;
+        let revised = patch(Some(old), &c).unwrap();
+        assert!(revised.contains("width = 68 # keep"));
+        assert!(revised.contains("floating = true # switch"));
+        assert!(!revised.contains("show_viewport"));
+        assert_eq!(Config::parse(&revised).unwrap(), c);
+    }
+
+    #[test]
     fn only_patch_values_that_changed() {
         let old = "# Keep me\n[theme]\naccent = '#123456'\n[bar]\nwidth = 50 # rail\n# Map\n[minimap]\nmargin = 30\n";
         let mut c = Config::parse(old).unwrap();

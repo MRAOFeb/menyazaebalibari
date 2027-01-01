@@ -4,7 +4,7 @@
     font-size: 11px;
 }
 
-.Bar, window.drift-overview, window.control-window {
+.Bar, window.drift-overview, window.control-window, window.minimap-window {
     background: transparent;
     border: none;
     box-shadow: none;

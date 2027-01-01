@@ -51,12 +51,13 @@ pub(super) fn toggle(
     text: &str,
     value: bool,
     f: impl Fn(&mut Config, bool) + 'static,
-) {
+) -> gtk::Switch {
     let control = gtk::Switch::new();
     control.set_active(value);
     let s = s.clone();
     control.connect_active_notify(move |w| s.edit(|c| f(c, w.is_active())));
     row(parent, text, &control);
+    control
 }
 
 pub(super) fn step(

@@ -317,6 +317,17 @@ fn sound_event(line: &str) -> SoundEvent {
     }
 }
 
+// Dropping a GSubprocess handle alone leaves a long-running pactl alive.
+struct Subscription(gio::Subprocess);
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        if self.0.identifier().is_some() {
+            self.0.force_exit();
+        }
+    }
+}
+
 impl Levels {
     pub fn new() -> Self {
         let levels = Self {
@@ -324,37 +335,41 @@ impl Levels {
             mic: Level::new(Kind::Microphone),
             brightness: Level::new(Kind::Brightness),
         };
-        levels.brightness.refresh();
-        let backlights = levels.watch_backlights();
         let watch = levels.clone();
-        glib::spawn_future_local(async move {
-            let _backlights = backlights;
-            loop {
-                // Terminate the subscription even when bar-watch restarts us with SIGTERM.
-                let child = spawn(&["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]);
-                watch.speaker.refresh();
-                watch.mic.refresh();
-                if let Some(child) = child
-                    && let Some(pipe) = child.stdout_pipe()
-                {
-                    let lines = gio::DataInputStream::new(&pipe);
-                    while let Ok(Some(line)) = lines.read_line_future(glib::Priority::DEFAULT).await
-                    {
-                        let event = sound_event(&String::from_utf8_lossy(&line));
-                        if event.sink {
-                            watch.speaker.sound_changed(event.routes);
-                        }
-                        if event.source {
-                            watch.mic.sound_changed(event.routes);
-                        }
-                    }
-                    let _ = child.wait_future().await;
-                }
-                // PipeWire/PulseAudio may briefly go away during a restart.
-                glib::timeout_future(Duration::from_secs(5)).await;
-            }
-        });
+        super::run_while(
+            |cfg| cfg.bar.enabled || cfg.center.enabled || cfg.center.osd,
+            move || watch.clone().subscribe(),
+        );
         levels
+    }
+
+    async fn subscribe(self) {
+        self.brightness.refresh();
+        let _backlights = self.watch_backlights();
+        loop {
+            // Terminate the subscription even when bar-watch restarts us with SIGTERM.
+            let child = spawn(&["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]);
+            self.speaker.refresh();
+            self.mic.refresh();
+            if let Some(child) = child
+                && let Some(pipe) = child.stdout_pipe()
+            {
+                let subscription = Subscription(child);
+                let lines = gio::DataInputStream::new(&pipe);
+                while let Ok(Some(line)) = lines.read_line_future(glib::Priority::DEFAULT).await {
+                    let event = sound_event(&String::from_utf8_lossy(&line));
+                    if event.sink {
+                        self.speaker.sound_changed(event.routes);
+                    }
+                    if event.source {
+                        self.mic.sound_changed(event.routes);
+                    }
+                }
+                let _ = subscription.0.wait_future().await;
+            }
+            // PipeWire/PulseAudio may briefly go away during a restart.
+            glib::timeout_future(Duration::from_secs(5)).await;
+        }
     }
 
     fn watch_backlights(&self) -> Vec<gio::FileMonitor> {

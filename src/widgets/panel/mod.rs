@@ -28,8 +28,7 @@ pub struct Sources {
 }
 
 impl Sources {
-    pub fn new(levels: &Levels) -> Self {
-        let activity = Activity::default();
+    pub fn new(levels: &Levels, activity: Activity) -> Self {
         levels.watch_panel(&activity);
         Self {
             playback: media::Source::new(&activity),

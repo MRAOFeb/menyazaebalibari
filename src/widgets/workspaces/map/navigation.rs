@@ -23,8 +23,8 @@ pub(super) struct View {
 
 impl View {
     fn visible(self, state: &Snapshot, name: &str) -> Option<impl Fn(&MapWindow) -> bool> {
-        if state.picker_active
-            || state.search_active
+        if state.layers.picker
+            || state.layers.search
             || state.active_output.as_deref() != Some(name)
             || state.fullscreen.contains_key(name)
         {
@@ -83,7 +83,7 @@ fn resume_fullscreen(mut client: Client, name: String, target: Location) {
             };
             if at.id != target.id
                 || at.fullscreen
-                || state.picker_active
+                || state.layers.picker
                 || state.active_output.as_deref() != Some(name.as_str())
             {
                 return;
@@ -109,10 +109,10 @@ impl Navigation {
     fn perform(&self, method: &str, direction: Option<&str>) -> io::Result<()> {
         let mut client = Client::connect()?;
         let state = client.state()?;
-        if state.search_active {
+        if state.layers.search {
             return Ok(());
         }
-        if state.picker_active {
+        if state.layers.picker {
             if matches!(method, "MoveFocus" | "Back" | "Confirm") {
                 let command = direction.unwrap_or(method).to_owned();
                 glib::idle_add_once(move || {
@@ -271,7 +271,8 @@ mod tests {
             "x=0\ny=0\nzoom=0.25\nwindows=",
             r#"[{"id":1,"app_id":"kitty","position":[0,0],"size":[100,100],"is_focused":true},"#,
             r#"{"id":2,"app_id":"kitty","position":[500,0],"size":[100,100]}]"#,
-        ));
+        ))
+        .unwrap();
         state.active_output = Some("DP-1".into());
         let mut view = View {
             size: [320., 200.],
@@ -280,12 +281,12 @@ mod tests {
         };
         assert_eq!(view.arrows(&state, "DP-1").target("right"), Some(2));
         assert!(view.complete(&state, "DP-1"));
-        state.picker_active = true;
+        state.layers.picker = true;
         assert_eq!(view.arrows(&state, "DP-1"), Arrows::default());
-        state.picker_active = false;
-        state.search_active = true;
+        state.layers.picker = false;
+        state.layers.search = true;
         assert_eq!(view.arrows(&state, "DP-1"), Arrows::default());
-        state.search_active = false;
+        state.layers.search = false;
         assert_eq!(view.arrows(&state, "DP-2"), Arrows::default());
         view.rail = 50.;
         assert!(!view.complete(&state, "DP-1"));

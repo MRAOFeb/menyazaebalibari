@@ -169,7 +169,7 @@ fn local_center(
         popup.set_monitor(Some(&monitor));
         let area = monitor.geometry();
         let cfg = config::current();
-        let inset = if cfg.bar.enabled && !cfg.bar.autohide {
+        let inset = if cfg.bar.inset() > 0 {
             rail.width().max(cfg.bar.width)
         } else {
             0
@@ -243,19 +243,42 @@ fn main() -> ExitCode {
     app.connect_startup(|app| {
         editor::install(app);
         theme::install(app);
-        rail::build(app, Model::new());
+        rail::build(app);
     });
     app.connect_command_line(|app, cmd| {
         let args = cmd.arguments();
         match args.get(1).and_then(|x| x.to_str()) {
             Some("--reload") => app.activate_action("reload", None),
             Some("--settings") => app.activate_action("settings", None),
-            Some("--open-here") => app.activate_action("open-here", None),
-            Some("--open-center") => app.activate_action("open-center", None),
-            None if cmd.is_remote() => app.activate_action("open-center", None),
+            Some("--open-here") if config::current().center.enabled => {
+                app.activate_action("open-here", None)
+            }
+            Some("--open-center") if config::current().center.enabled => {
+                app.activate_action("open-center", None)
+            }
+            Some("--toggle-minimap") => {
+                let cfg = config::current();
+                if !app.has_action("toggle-minimap")
+                    || !cfg.minimap.enabled
+                    || !cfg.minimap.floating
+                {
+                    if !cmd.is_remote() {
+                        app.quit();
+                    }
+                    return glib::ExitCode::FAILURE;
+                }
+                app.activate_action("toggle-minimap", None);
+            }
+            None if cmd.is_remote() && config::current().center.enabled => {
+                app.activate_action("open-center", None)
+            }
             _ => {}
         }
         glib::ExitCode::SUCCESS
     });
-    ExitCode::from(app.run_with_args(&args).get())
+    let result = app.run_with_args(&args);
+    if result != glib::ExitCode::SUCCESS && args.get(1).is_some_and(|s| s == "--toggle-minimap") {
+        eprintln!("The floating minimap must be enabled in a DriftWM session.");
+    }
+    ExitCode::from(result.get())
 }

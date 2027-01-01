@@ -2,10 +2,12 @@
 //! Both maps and the overview consume the same stream on the GTK main context.
 
 use std::{
+    cell::RefCell,
     env,
     io::{self, BufRead, BufReader, Error, Write},
     os::unix::net::UnixStream,
     path::PathBuf,
+    rc::Rc,
     time::Duration,
 };
 
@@ -81,8 +83,7 @@ fn snapshot(event: Event) -> Snapshot {
     Snapshot {
         layout_short,
         active_output,
-        picker_active: layers.iter().any(|l| l == "menyazaebalibari-window-picker"),
-        search_active: layers.iter().any(|l| l == "menyazaebalibari-window-search"),
+        layers: layers.iter().map(String::as_str).collect(),
         windows: windows
             .into_iter()
             .filter_map(DriftWindow::into_map)
@@ -96,7 +97,7 @@ fn snapshot(event: Event) -> Snapshot {
     }
 }
 
-fn socket_path() -> Option<PathBuf> {
+pub(super) fn socket_path() -> Option<PathBuf> {
     if let Some(path) = env::var_os("DRIFTWM_SOCKET") {
         return Some(path.into());
     }
@@ -209,28 +210,63 @@ impl Client {
     }
 }
 
-pub(super) fn subscribe(mut apply: impl FnMut(Snapshot) + 'static) {
+pub(super) fn current() -> io::Result<Snapshot> {
+    Client::connect()?.state()
+}
+
+/// DriftWM can shift the camera during a mode change without sending a
+/// snapshot. The returned callback requests one after the resize settles.
+/// A newer frame or another resize supersedes that in-flight request.
+pub(super) fn subscribe(apply: impl Fn(Snapshot) + Clone + 'static) -> impl Fn() + Clone {
+    let pending = Rc::new(RefCell::new(None::<glib::JoinHandle<()>>));
+    let cancel = {
+        let pending = pending.clone();
+        move || {
+            if let Some(job) = pending.take() {
+                job.abort();
+            }
+        }
+    };
+    let refresh = {
+        let apply = apply.clone();
+        let cancel = cancel.clone();
+        move || {
+            cancel();
+            let apply = apply.clone();
+            pending.replace(Some(glib::spawn_future_local(async move {
+                glib::timeout_future(Duration::from_millis(60)).await;
+                if let Ok(Ok(snapshot)) = gio::spawn_blocking(current).await {
+                    apply(snapshot);
+                }
+            })));
+        }
+    };
+    let incoming = move |snapshot| {
+        cancel();
+        apply(snapshot);
+    };
     glib::spawn_future_local(async move {
         loop {
             // Only the handshake has a deadline. An idle desktop sends no events.
             if let Ok(Some((_connection, reader, first))) =
                 glib::future_with_timeout(Duration::from_secs(2), connect()).await
             {
-                apply(first);
+                incoming(first);
                 while let Some(snapshot) = next_state(&reader).await {
-                    apply(snapshot);
+                    incoming(snapshot);
                 }
             }
 
             // Older compositors and temporary IPC outages still have a state file.
             for _ in 0..10 {
-                if let Ok(snapshot) = gio::spawn_blocking(fetch_driftwm_workspaces).await {
-                    apply(snapshot);
+                if let Ok(Some(snapshot)) = gio::spawn_blocking(fetch_driftwm_workspaces).await {
+                    incoming(snapshot);
                 }
                 glib::timeout_future(Duration::from_millis(200)).await;
             }
         }
     });
+    refresh
 }
 
 #[cfg(test)]

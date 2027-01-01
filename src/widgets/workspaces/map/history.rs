@@ -168,7 +168,7 @@ mod tests {
             "outputs.DP.x=0\noutputs.DP.y=0\noutputs.DP.zoom=0.15\n",
             "outputs.HDMI.x=0\noutputs.HDMI.y=0\noutputs.HDMI.zoom=0.15\n",
             r#"windows=[{"id":1,"app_id":"kitty"},{"id":2,"app_id":"kitty"},{"id":3,"app_id":"zen"}]"#
-        ))
+        )).unwrap()
     }
 
     fn at(id: u64) -> Location {

@@ -48,7 +48,7 @@ struct Session {
     selection: Selection,
     pressed: Option<(u32, Commit)>,
     area: glib::WeakRef<gtk::DrawingArea>,
-    mini: MiniMap,
+    maps: [MiniMap; 2],
     last_input: Instant,
 }
 
@@ -61,7 +61,9 @@ impl Session {
     }
 
     fn redraw(&self) {
-        self.mini.preview(self.selection.current);
+        for map in &self.maps {
+            map.preview(self.selection.current);
+        }
         if let Some(area) = self.area.upgrade() {
             area.queue_draw();
         }
@@ -138,7 +140,9 @@ impl Picker {
     pub(super) fn close(&self) {
         let session = self.0.borrow_mut().take();
         if let Some(s) = session {
-            s.mini.preview(None);
+            for map in &s.maps {
+                map.preview(None);
+            }
             if s.prompt.is_layer_window() {
                 s.prompt.set_keyboard_mode(KeyboardMode::None);
             }
@@ -246,7 +250,7 @@ impl Picker {
         &self,
         app: &gtk::Application,
         monitor: &gdk::Monitor,
-        (area, mini): (&gtk::DrawingArea, &MiniMap),
+        (area, maps): (&gtk::DrawingArea, &[MiniMap; 2]),
         windows: &[MapWindow],
         position: Rect,
         icons: Icons,
@@ -301,7 +305,7 @@ impl Picker {
             last_input: Instant::now(),
             pressed: None,
             area: area.downgrade(),
-            mini: mini.clone(),
+            maps: maps.clone(),
         };
         session.place(position);
         session.redraw();
@@ -390,7 +394,7 @@ mod tests {
                 last_input: Instant::now(),
                 pressed: None,
                 area: area.downgrade(),
-                mini: MiniMap::default(),
+                maps: Default::default(),
             });
             window.present();
             let flags = gdk::ModifierType::empty();

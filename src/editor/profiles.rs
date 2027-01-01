@@ -31,17 +31,17 @@ fn export(s: &Editor, name: &str) -> Result<(), String> {
     file::save(&path, None, &c.text())
 }
 
-fn profile(s: &Editor, parent: &Box, name: &str, path: Option<PathBuf>) {
+fn profile(
+    s: &Editor,
+    parent: &Box,
+    name: &str,
+    load: impl Fn() -> Result<Config, String> + 'static,
+) {
     let use_it = gtk::Button::with_label("Preview");
     let s = s.clone();
-    use_it.connect_clicked(move |_| {
-        let cfg = path
-            .as_ref()
-            .map_or_else(|| Ok(Config::default()), |p| file::load(p));
-        match cfg {
-            Ok(c) => s.edit(|draft| *draft = c),
-            Err(e) => s.message(&e, true),
-        }
+    use_it.connect_clicked(move |_| match load() {
+        Ok(c) => s.edit(|draft| *draft = c),
+        Err(e) => s.message(&e, true),
     });
     row(parent, name, &use_it);
 }
@@ -76,7 +76,13 @@ pub(super) fn build(s: &Editor, page: &Box, _: &Config) {
     location.set_wrap_mode(gtk::pango::WrapMode::Char);
     page.append(&location);
     let profiles = card(page);
-    profile(s, &profiles, "Default", None);
+    profile(s, &profiles, "Default", || Ok(Config::default()));
+    // Binary-only upgrades may not have installed the new preset yet.
+    if !path.join("Minimap only.toml").is_file() {
+        profile(s, &profiles, "Minimap only", || {
+            Config::parse(include_str!("../../profiles/minimap.toml"))
+        });
+    }
     if let Ok(items) = path.read_dir() {
         let mut items = items
             .flatten()
@@ -90,7 +96,7 @@ pub(super) fn build(s: &Editor, page: &Box, _: &Config) {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_string();
-            profile(s, &profiles, &name, Some(p));
+            profile(s, &profiles, &name, move || file::load(&p));
         }
     }
     note(

@@ -51,7 +51,7 @@ impl Overviews {
     pub(in super::super) fn install(
         app: &gtk::Application,
         icons: Icons,
-        mini: MiniMap,
+        maps: [MiniMap; 2],
     ) -> Rc<RefCell<Self>> {
         let manager = Rc::new(RefCell::new(Self {
             app: app.clone(),
@@ -93,7 +93,7 @@ impl Overviews {
                 scene.picker.toggle(
                     &manager.app,
                     &m,
-                    (&layer.area, &mini),
+                    (&layer.area, &maps),
                     &scene.windows,
                     position,
                     manager.icons.clone(),
@@ -134,7 +134,7 @@ impl Overviews {
         display: &gdk::Display,
         state: &Snapshot,
         rail: &gdk::Monitor,
-        rail_width: i32,
+        floating: bool,
     ) {
         let cfg = crate::config::current();
         let monitors = display.monitors();
@@ -185,8 +185,12 @@ impl Overviews {
             if zoom >= PICK_LIMIT || !cfg.overview.letters {
                 scene.picker.close();
             }
-            let has_map = m == *rail && cfg.minimap.enabled && cfg.minimap.floating;
-            let rail = if m == *rail { rail_width as f64 } else { 0.0 };
+            let has_map = m == *rail && floating;
+            let rail = if m == *rail {
+                f64::from(cfg.bar.inset())
+            } else {
+                0.0
+            };
             let view = View {
                 size,
                 rail,
@@ -194,7 +198,7 @@ impl Overviews {
             };
             *scene = Scene {
                 active: state.active_output.as_ref() == Some(&name),
-                searching: state.search_active && state.active_output.as_ref() == Some(&name),
+                searching: state.layers.search && state.active_output.as_ref() == Some(&name),
                 picker: scene.picker.clone(),
                 arrows: view.arrows(state, &name),
                 zoom,

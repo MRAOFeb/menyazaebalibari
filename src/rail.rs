@@ -8,7 +8,7 @@ use gtk4::{
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::HashMap,
     rc::Rc,
     time::Duration,
@@ -53,13 +53,21 @@ fn arrange(groups: &[GtkBox; 3], modules: &HashMap<Module, Widget>, bar: &Bar) {
                     group.append(&card);
                 }
                 card.append(widget);
+                if id == Module::Workspace {
+                    // This card has only one child. Hide its padding too when
+                    // the compact map and both workspace controls are off.
+                    widget
+                        .bind_property("visible", &card, "visible")
+                        .sync_create()
+                        .build();
+                }
             }
             previous = Some(kind);
         }
     }
 }
 
-pub fn build(app: &gtk::Application, model: Model) {
+pub fn build(app: &gtk::Application) {
     let window = ApplicationWindow::new(app);
     window.add_css_class("Bar");
     window.set_decorated(false);
@@ -71,6 +79,41 @@ pub fn build(app: &gtk::Application, model: Model) {
     for edge in [Edge::Top, Edge::Bottom] {
         window.set_anchor(edge, true)
     }
+    let activity = crate::monitor::Activity::default();
+    let workspace = if workspaces::is_driftwm() {
+        Some(workspaces::drift_maps(app, &window, activity.clone()))
+    } else if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|s| !s.is_empty()) {
+        Some(workspaces::create())
+    } else {
+        None
+    };
+
+    // A map-only session should not claim the tray, start device polling or
+    // launch pactl. A live preview can still enable the other surfaces later.
+    let app = app.clone();
+    let controls = OnceCell::new();
+    let built = Cell::new(false);
+    config::listen(move |cfg| {
+        if !cfg.bar.enabled && !cfg.center.enabled && !cfg.center.osd {
+            return;
+        }
+        let (model, gear) = controls.get_or_init(|| {
+            let model = Model::new(activity.clone());
+            let gear = crate::center_action(&app, &window, model.clone());
+            (model, gear)
+        });
+        if cfg.bar.enabled && !built.replace(true) {
+            populate(window.clone(), model, gear, workspace.clone());
+        }
+    });
+}
+
+fn populate(
+    window: ApplicationWindow,
+    model: &Model,
+    gear: &gtk::Button,
+    workspace: Option<GtkBox>,
+) {
     let rail = CenterBox::builder()
         .orientation(Orientation::Vertical)
         .vexpand(true)
@@ -134,18 +177,10 @@ pub fn build(app: &gtk::Application, model: Model) {
             Module::Battery,
             widgets::battery::create(&model.battery).upcast(),
         ),
-        (
-            Module::Center,
-            crate::center_action(app, &window, model.clone()).upcast(),
-        ),
+        (Module::Center, gear.clone().upcast()),
     ]);
-    if workspaces::is_driftwm() {
-        modules.insert(
-            Module::Workspace,
-            workspaces::drift_maps(app, &window, model.panel.activity.clone()).upcast(),
-        );
-    } else if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|s| !s.is_empty()) {
-        modules.insert(Module::Workspace, workspaces::create().upcast());
+    if let Some(workspace) = workspace {
+        modules.insert(Module::Workspace, workspace.upcast());
     }
     let hovered = Rc::new(Cell::new(false));
     let motion = gtk::EventControllerMotion::new();
@@ -183,7 +218,7 @@ pub fn build(app: &gtk::Application, model: Model) {
         window.set_anchor(Edge::Right, !left);
         window.set_margin(Edge::Top, bar.margin);
         window.set_margin(Edge::Bottom, bar.margin);
-        if bar.autohide {
+        if bar.autohide || !bar.reserve_space {
             window.set_exclusive_zone(0)
         } else {
             window.auto_exclusive_zone_enable()

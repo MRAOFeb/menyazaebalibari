@@ -149,6 +149,14 @@ impl<T: Clone + PartialEq + 'static> Monitor<T> {
         self.refresh();
     }
 
+    pub fn set_enabled(&self, enabled: bool) {
+        if !enabled {
+            self.pause();
+        } else if self.0.paused.get() {
+            self.resume();
+        }
+    }
+
     fn poll(&self) {
         // A timer is not an invalidation. A slow reader must still get to
         // publish its result even when it takes longer than one interval.
@@ -386,6 +394,28 @@ mod tests {
             let result = late.clone();
             monitor.listen(move |v| result.set(*v));
             assert_eq!(late.get(), 2);
+        });
+    }
+
+    #[test]
+    fn disabled_sources_ignore_device_events_and_resume_only_once() {
+        run(async {
+            let calls = Rc::new(Cell::new(0));
+            let counter = calls.clone();
+            let monitor = Monitor::new(move || {
+                counter.set(counter.get() + 1);
+                std::future::ready(counter.get())
+            });
+            monitor.set_enabled(false);
+            monitor.poll();
+            monitor.refresh();
+            drain(&monitor).await;
+            assert_eq!(calls.get(), 0);
+            for _ in 0..4 {
+                monitor.set_enabled(true);
+            }
+            drain(&monitor).await;
+            assert_eq!(monitor.current(), Some(1));
         });
     }
 
